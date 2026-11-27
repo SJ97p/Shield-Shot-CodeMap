@@ -4,9 +4,16 @@
 
 ![증강이 적용된 투사체 전투](assets/evidence/projectile-augment-result.gif)
 
-[![50초 게임 소개 영상 바로가기](assets/navigation/intro-video-link.svg)](https://youtube.com/shorts/PGad_509g0w)
-
-[![포트폴리오 영상 바로가기](assets/navigation/portfolio-video-link.svg)](https://youtu.be/p6IyCVZkcaY)
+<table>
+  <tr>
+    <td><a href="https://youtube.com/shorts/PGad_509g0w"><img src="assets/navigation/intro-video-link.svg" width="420" alt="50초 게임 소개 영상"></a></td>
+    <td><a href="https://youtu.be/p6IyCVZkcaY"><img src="assets/navigation/portfolio-video-link.svg" width="420" alt="포트폴리오 영상"></a></td>
+  </tr>
+  <tr>
+    <td><a href="https://drive.google.com/file/d/1q5mbOxxHbdVrnt2BMmELpDCsiamxqY8V/view?usp=sharing"><img src="assets/navigation/build-download-link.svg" width="420" alt="빌드 파일 다운로드"></a></td>
+    <td><a href="https://sj97p.github.io/Shield-Shot-CodeMap/"><img src="assets/navigation/code-map-link.svg" width="420" alt="인터랙티브 코드맵"></a></td>
+  </tr>
+</table>
 
 ## 프로젝트 개요
 
@@ -20,10 +27,6 @@
 | 엔진 / 언어 | Unity 6.3.6f1 / C# |
 | 핵심 기술 | Photon Fusion, Unity Input System, ScriptableObject, URP, VFX Graph |
 | 직접 구현·재구성 | Input System V2, Projectile Behavior/Augment, ElementField Grid, Photon Fusion 전투 통합 |
-
-[![빌드 파일 다운로드](assets/navigation/build-download-link.svg)](https://drive.google.com/file/d/1q5mbOxxHbdVrnt2BMmELpDCsiamxqY8V/view?usp=sharing)
-
-[![인터랙티브 코드맵](assets/navigation/code-map-link.svg)](https://sj97p.github.io/Shield-Shot-CodeMap/)
 
 <details>
 <summary>주요 사례 바로가기</summary>
