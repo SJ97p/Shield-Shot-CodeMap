@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-labelledby="title desc">
+  <title id="title">빌드 파일 다운로드</title><desc id="desc">Google Drive에서 Shield &amp; Shot 빌드 파일 열기</desc>
+  <rect width="960" height="220" rx="20" fill="#ffffff"/><rect x="8" y="8" width="944" height="204" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-width="6"/>
+  <rect x="46" y="54" width="110" height="110" rx="20" fill="#c2410c"/>
+  <path d="M101 82v45m-20-20 20 20 20-20m-44 35h48" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="195" y="102" font-family="Arial, 'Malgun Gothic', sans-serif" font-size="42" font-weight="700" fill="#0f172a">빌드 파일 다운로드</text>
+  <text x="195" y="152" font-family="Arial, 'Malgun Gothic', sans-serif" font-size="30" fill="#475569">Google Drive에서 빌드 파일 열기</text>
+</svg>

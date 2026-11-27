@@ -21,6 +21,8 @@
 | 핵심 기술 | Photon Fusion, Unity Input System, ScriptableObject, URP, VFX Graph |
 | 직접 구현·재구성 | Input System V2, Projectile Behavior/Augment, ElementField Grid, Photon Fusion 전투 통합 |
 
+[![빌드 파일 다운로드](assets/navigation/build-download-link.svg)](https://drive.google.com/file/d/1q5mbOxxHbdVrnt2BMmELpDCsiamxqY8V/view?usp=sharing)
+
 [![인터랙티브 코드맵](assets/navigation/code-map-link.svg)](https://sj97p.github.io/Shield-Shot-CodeMap/)
 
 <details>
