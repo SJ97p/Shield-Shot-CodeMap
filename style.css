@@ -854,3 +854,94 @@ h3 { margin-bottom: 8px; font-size: 16px; color: var(--accent); }
   .benchmark-kpis, .benchmark-device-grid, .benchmark-steps { grid-template-columns: 1fr; }
   .graph-wrap { min-height: 360px; margin: 12px; }
 }
+
+/* ---- 2026-12-02 사례 페이지 정비: 맥락 한 줄, 결과 먼저, 중복 제거 ---- */
+.project-context { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.project-context a { color: var(--accent); font-weight: 700; white-space: nowrap; }
+
+/* 사례 모드에서는 시스템 노드의 설계 의도 카드가 사례 본문과 겹치므로 숨긴다. */
+.layout.case-mode #detail-grid { display: none; }
+
+.case-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: 20px;
+  align-items: center;
+  padding: 20px 21px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  background: var(--panel);
+}
+.case-hero.is-text-only { grid-template-columns: 1fr; }
+.case-hero-summary { margin: 0 0 14px; color: var(--text); font-size: 18px; font-weight: 700; line-height: 1.55; }
+.case-hero-text h3 { margin: 0 0 6px; color: var(--accent); font-size: 14px; }
+.case-hero-text p:not(.case-hero-summary) { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.75; }
+
+.case-hero-media {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--code);
+  cursor: pointer;
+  text-align: left;
+}
+.case-hero-media img { display: block; width: 100%; height: 260px; object-fit: cover; }
+.case-hero-caption { display: block; padding: 8px 10px; background: var(--panel); color: var(--muted); font-size: 14px; line-height: 1.4; }
+
+.play-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.evidence-item { position: relative; cursor: pointer; }
+.evidence-item .play-badge { top: 8px; left: 8px; padding: 3px 9px; }
+
+.case-hero-stat {
+  display: grid;
+  gap: 6px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.case-hero-stat strong { color: var(--accent); font-size: 30px; line-height: 1.15; }
+.case-hero-stat span { color: var(--text); font-size: 15px; font-weight: 700; line-height: 1.5; }
+.case-hero-stat small { color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+/* 3개 카드가 2열에 놓여 빈 칸이 생기던 문제: 상황을 한 줄 전체로 둔다. */
+.case-story-grid article.is-wide { grid-column: 1 / -1; }
+.case-flow ol { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.case-flow li { min-height: 0; font-size: 14px; }
+
+.media-modal video { display: block; width: 100%; max-height: 78vh; background: #000; }
+
+@media (max-width: 860px) {
+  .case-hero { grid-template-columns: 1fr; }
+  .case-hero-media img { height: 220px; }
+  .case-story-grid article.is-wide { grid-column: auto; }
+}
+
+/* ---- 멤버·함수 설명 표 (클래스 노드) ---- */
+.member-section { margin: 0 16px 16px; }
+.member-table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.member-table th, .member-table td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 15px; line-height: 1.6; }
+.member-table thead th { background: var(--panel-2); color: var(--muted); font-size: 13px; font-weight: 700; }
+.member-table tbody th { width: 42%; font-weight: 400; }
+.member-table td { color: var(--muted); }
+.member-jump { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.member-jump code { color: var(--accent); font-weight: 700; word-break: break-all; }
+.member-jump:hover code { text-decoration: underline; }
+@media (max-width: 860px) {
+  .member-table tbody th { width: auto; }
+  .member-table tr { display: grid; }
+}
