@@ -10,7 +10,7 @@ Object.assign(nodes, {
     evidence: [],
     code: [
       code("InputSystemV2/Integration/InputSystemV2RuntimeBehaviour.cs", "BuildPipeline", ["Awake", "BuildPipeline", "ApplyCombatLayout", "ResetRuntime"]),
-      code("InputSystemV2/Application/CombatPointerRouter.cs", "Receive", ["Receive", "CompleteFrame", "Reset"]),
+      code("InputSystemV2/Application/CombatPointerRouter.cs", "Receive", ["Receive", "Reset"]),
     ],
     graph: `flowchart LR
       source["Unity Pointer Source"] --> filters["Start / Threshold Filters"]
@@ -34,8 +34,8 @@ Object.assign(nodes, {
     code: [
       code("InputSystem/InputProvider.cs", "Update", ["Update", "SimulateMouseAsTouch", "IsUIBlocked"]),
       code("InputSystem/GestureAnalyzer.cs", "Update", ["Update", "ReceiveRawTouch", "OnTouchMoved"]),
-      code("Performance/InputComparison/V1BenchmarkInputAdapter.cs", "Process", ["Process"]),
-      code("Performance/InputComparison/V2BenchmarkInputAdapter.cs", "Process", ["Process"]),
+      code("Performance/InputComparison/V1BenchmarkInputAdapter.cs", "Receive", ["Receive"]),
+      code("Performance/InputComparison/V2BenchmarkInputAdapter.cs", "Receive", ["Receive"]),
     ],
     graph: `flowchart TD
       v1["V1: Frame-driven propagation"] --> repeated["Repeated GestureUpdate"]
@@ -59,8 +59,8 @@ Object.assign(nodes, {
     evidence: [],
     code: [
       code("Performance/InputComparison/LinearDragBenchmarkSequenceFactory.cs", "Create", ["Create"]),
-      code("Performance/InputComparison/InputProfilerRecorderSession.cs", "Start", ["Start", "Stop"]),
-      code("Performance/InputComparison/InputComparisonBuildRunner.cs", "Start", ["Start", "RunBenchmark"]),
+      code("Performance/InputComparison/InputProfilerRecorderSession.cs", "Start", ["Start", "StopAndCollect"]),
+      code("Performance/InputComparison/InputComparisonBuildRunner.cs", "OnEnable", ["OnEnable", "StartBenchmarkWhenReady"]),
     ],
     report: {
       headline: "동일한 입력을 처리했을 때 V2는 얼마나 가벼워졌는가?",
@@ -125,8 +125,15 @@ Object.assign(nodes, {
     final: "Source가 PointerSample을 만들고 Driver는 Sink 전달과 CompleteFrame 호출만 담당합니다.",
     next: "새 입력 장치는 IPointerSource 구현으로 추가할 수 있습니다.",
     classes: ["PointerMovementThresholdFilter", "InputSystemV2RuntimeBehaviour"], evidence: [],
-    code: [code("InputSystemV2/Infrastructure/UnityPointerInputDriver.cs", "Configure", ["Configure", "OnEnable", "OnDisable", "Update"])],
-    graph: classGraph("UnityPointerInputDriver", ["-IPointerSource source", "-IPointerFrameSink sink", "+Configure()", "+Update()"], ["PointerMovementThresholdFilter", "InputSystemV2RuntimeBehaviour"]),
+    code: [code("InputSystemV2/Infrastructure/UnityPointerInputDriver.cs", "SetPipeline", ["SetPipeline", "OnEnable", "OnDisable", "Update"])],
+    members: [
+      { sig: "-ICancelablePointerSource source", desc: "화면 터치와 마우스 조작을 읽고 필요할 때 진행 중인 입력을 취소하는 입력원입니다." },
+      { sig: "-IPointerFrameSink pipeline", desc: "매 프레임 읽은 입력과 프레임 완료 신호를 받을 처리 경로입니다." },
+      { sig: "+SetPipeline(pointerPipeline)", desc: "읽어 들인 포인터 입력과 프레임 완료 신호를 전달할 경로를 연결합니다." },
+      { sig: "-Update()", desc: "입력원에서 이번 프레임의 포인터 상태를 읽고 처리 경로에 프레임 완료를 알립니다." },
+      { sig: "-CancelActiveInput()", desc: "진행 중인 포인터 조작의 취소를 전달하고 처리 경로에 프레임 완료를 알립니다." },
+    ],
+    links: ["PointerMovementThresholdFilter", "InputSystemV2RuntimeBehaviour"],
   }),
 
   PointerMovementThresholdFilter: cls({
@@ -137,8 +144,14 @@ Object.assign(nodes, {
     final: "마지막 허용 위치와 비교해 Move만 필터링하고 Began/Ended/Canceled 의미는 보존합니다.",
     next: "기기 DPI 기반 임계값 정책으로 확장할 수 있습니다.",
     classes: ["PointerMoveCoalescingSink", "CombatPointerRouter"], evidence: [],
-    code: [code("InputSystemV2/Application/PointerMovementThresholdFilter.cs", "ShouldPass", ["ShouldPass", "Reset"])],
-    graph: classGraph("PointerMovementThresholdFilter", ["-float minimumDistance", "+ShouldPass()", "+Reset()"], ["PointerMoveCoalescingSink", "CombatPointerRouter"]),
+    code: [code("InputSystemV2/Application/PointerMovementThresholdFilter.cs", "Accept", ["Accept", "Reset"])],
+    members: [
+      { sig: "-float minimumDistanceSquared", desc: "이동량을 제곱 거리로 비교해 작은 포인터 흔들림을 걸러낼 기준입니다." },
+      { sig: "+Accept(sample) bool", desc: "포인터 단계에 따라 입력 수락 여부를 정하고 이동은 거리 기준으로 걸러냅니다." },
+      { sig: "-AcceptMovement(key, currentPosition) bool", desc: "마지막으로 통과한 위치에서 충분히 이동했을 때 새 위치를 저장하고 입력을 통과시킵니다." },
+      { sig: "+Reset()", desc: "포인터마다 저장했던 기준 위치를 모두 비워 다음 입력을 새로 추적합니다." },
+    ],
+    links: ["PointerMoveCoalescingSink", "CombatPointerRouter"],
   }),
 
   PointerMoveCoalescingSink: cls({
@@ -150,7 +163,14 @@ Object.assign(nodes, {
     next: "네트워크 Snapshot 병합 정책에도 같은 개념을 적용할 수 있습니다.",
     classes: ["CombatPointerRouter"], evidence: [],
     code: [code("InputSystemV2/Application/PointerMoveCoalescingSink.cs", "CompleteFrame", ["Receive", "CompleteFrame", "Reset"])],
-    graph: classGraph("PointerMoveCoalescingSink", ["-Dictionary pendingMoves", "+Receive()", "+CompleteFrame()"], ["CombatPointerRouter"]),
+    members: [
+      { sig: "-IPointerSampleSink next", desc: "한 프레임에 모은 포인터 이동과 시작·종료 같은 입력을 전달할 다음 처리 단계입니다." },
+      { sig: "+Receive(sample)", desc: "이동은 포인터별 최신 값으로 덮어쓰고 다른 단계는 대기 중인 이동부터 전달합니다." },
+      { sig: "+CompleteFrame()", desc: "프레임이 끝나면 포인터별 마지막 이동을 다음 단계에 전달하고 대기 목록을 비웁니다." },
+      { sig: "+Reset()", desc: "아직 다음 단계에 전달하지 않은 이동을 모두 지워 이번 입력을 초기화합니다." },
+      { sig: "-FlushMovement(key)", desc: "지정한 포인터의 최신 이동이 보류돼 있으면 꺼내 즉시 다음 단계에 전달합니다." },
+    ],
+    links: ["CombatPointerRouter"],
   }),
 
   CombatPointerRouter: cls({
@@ -161,8 +181,15 @@ Object.assign(nodes, {
     final: "ICombatInputChannelResolver에 판정을 위임하고 활성 포인터의 채널만 추적합니다.",
     next: "추가 액션 영역은 Resolver 정책과 채널 확장으로 대응할 수 있습니다.",
     classes: ["PointerGestureTracker", "AttackGestureInterpreter", "DefenseGestureInterpreter"], evidence: [],
-    code: [code("InputSystemV2/Application/CombatPointerRouter.cs", "Receive", ["Receive", "CompleteFrame", "Reset"])],
-    graph: classGraph("CombatPointerRouter", ["-ICombatInputChannelResolver resolver", "+Receive()", "+Reset()"], ["PointerGestureTracker", "AttackGestureInterpreter", "DefenseGestureInterpreter"]),
+    code: [code("InputSystemV2/Application/CombatPointerRouter.cs", "Receive", ["Receive", "Reset"])],
+    members: [
+      { sig: "-IPointerSampleSink attackSink", desc: "공격 영역에서 시작한 포인터 조작이 전달되는 입력 처리 경로입니다." },
+      { sig: "-IPointerSampleSink defenseSink", desc: "방어 영역에서 시작한 포인터 조작이 전달되는 입력 처리 경로입니다." },
+      { sig: "+Receive(sample)", desc: "첫 입력에서 공격과 방어를 결정하고 해당 포인터가 끝날 때까지 같은 경로로 보냅니다." },
+      { sig: "-Route(channel, sample)", desc: "해당 포인터의 공격 또는 방어 구분에 따라 알맞은 처리 경로에 입력을 전달합니다." },
+      { sig: "+Reset()", desc: "포인터마다 지정했던 공격 또는 방어 경로를 모두 비웁니다." },
+    ],
+    links: ["PointerGestureTracker", "AttackGestureInterpreter", "DefenseGestureInterpreter"],
   }),
 
   PointerGestureTracker: cls({
@@ -174,7 +201,15 @@ Object.assign(nodes, {
     next: "멀티 포인터 Gesture가 필요하면 별도 조합 Tracker를 둘 수 있습니다.",
     classes: ["AttackGestureInterpreter", "DefenseGestureInterpreter"], evidence: [],
     code: [code("InputSystemV2/Application/PointerGestureTracker.cs", "Receive", ["Receive", "Reset"])],
-    graph: classGraph("PointerGestureTracker", ["-Dictionary activePointers", "+Receive()", "+Reset()"], ["AttackGestureInterpreter", "DefenseGestureInterpreter"]),
+    members: [
+      { sig: "-IPointerGestureSink next", desc: "포인터 입력을 변환한 시작·변경·완료·취소 조작이 전달되는 다음 단계입니다." },
+      { sig: "+Receive(sample)", desc: "포인터 입력 단계를 판별해 조작 추적을 시작하거나 변경하고 종료 또는 취소합니다." },
+      { sig: "-Begin(key, sample)", desc: "포인터를 누른 위치와 시간을 기록하고 조작 시작을 다음 단계에 알립니다." },
+      { sig: "-Change(key, sample)", desc: "추적 중인 포인터의 이전 위치와 새 위치를 전달하고 현재 위치를 갱신합니다." },
+      { sig: "-End(key, finalPhase, sample)", desc: "포인터 추적 정보를 지우고 조작이 완료됐거나 취소됐음을 다음 단계에 알립니다." },
+      { sig: "+Reset()", desc: "진행 중인 포인터의 조작 추적 기록을 모두 비웁니다." },
+    ],
+    links: ["AttackGestureInterpreter", "DefenseGestureInterpreter"],
   }),
 
   AttackGestureInterpreter: cls({
@@ -186,7 +221,14 @@ Object.assign(nodes, {
     next: "빠른 드래그 시 차징 해제 규칙을 별도 정책으로 추가할 수 있습니다.",
     classes: ["WeaponAttackInputAdapter"], evidence: [],
     code: [code("InputSystemV2/Application/AttackGestureInterpreter.cs", "Receive", ["Receive", "Tick", "Reset"])],
-    graph: classGraph("AttackGestureInterpreter", ["-AttackChargeSettings settings", "+Receive()", "+Tick()"], ["WeaponAttackInputAdapter"]),
+    members: [
+      { sig: "+Receive(gesture)", desc: "포인터 조작 단계에 따라 공격 조준을 시작하거나 갱신하고 해제 또는 취소를 처리합니다." },
+      { sig: "+Tick()", desc: "포인터가 움직이지 않아도 시간을 기준으로 차징을 갱신하고 필요한 상태를 전달합니다." },
+      { sig: "-EvaluateCharge(attack, timestamp) bool", desc: "현재 시각과 공격 입력의 거리 조건을 기준으로 차징 상태와 진행도를 다시 계산합니다." },
+      { sig: "-End(gesture, finalPhase)", desc: "마지막 조준과 차징 상태를 반영해 공격 해제 또는 취소를 전달하고 추적 기록을 지웁니다." },
+      { sig: "+Reset()", desc: "진행 중인 공격 조작 기록을 비워 다음 입력부터 새로 추적합니다." },
+    ],
+    links: ["WeaponAttackInputAdapter"],
   }),
 
   DefenseGestureInterpreter: cls({
@@ -197,8 +239,14 @@ Object.assign(nodes, {
     final: "DefenseInputSample만 출력하고 실제 궤도 회전은 Adapter에 맡깁니다.",
     next: "방패 감도와 방향 급변 필터를 독립 정책으로 추가할 수 있습니다.",
     classes: ["ShieldDefenseInputAdapter"], evidence: [],
-    code: [code("InputSystemV2/Application/DefenseGestureInterpreter.cs", "Receive", ["Receive", "Reset"])],
-    graph: classGraph("DefenseGestureInterpreter", ["+Receive()", "+Reset()"], ["ShieldDefenseInputAdapter"]),
+    code: [code("InputSystemV2/Application/DefenseGestureInterpreter.cs", "Receive", ["Receive"])],
+    members: [
+      { sig: "-IDefenseInputSink next", desc: "방어를 시작하고 방향을 적용하거나 종료하도록 방어 명령을 전달할 다음 단계입니다." },
+      { sig: "+DefenseGestureInterpreter(next)", desc: "변환한 방어 명령을 받을 다음 처리 단계를 연결합니다." },
+      { sig: "+Receive(gesture)", desc: "시작점과 현재 위치 및 변위를 조작 단계와 함께 방어 입력으로 전달합니다." },
+      { sig: "-ConvertPhase(phase) DefenseInputPhase", desc: "포인터 시작·변경·완료·취소를 대응하는 방어 입력 단계로 변환합니다." },
+    ],
+    links: ["ShieldDefenseInputAdapter"],
   }),
 
   WeaponAttackInputAdapter: cls({
@@ -210,7 +258,15 @@ Object.assign(nodes, {
     next: "총기 등 다른 출력은 별도 Adapter로 같은 공격 계약을 구현할 수 있습니다.",
     classes: ["InputSystemV2RuntimeBehaviour"], evidence: [],
     code: [code("InputSystemV2/Integration/WeaponAttackInputAdapter.cs", "Receive", ["Receive", "Begin", "ApplyState", "Release", "Cancel"])],
-    graph: classGraph("WeaponAttackInputAdapter", ["-WeaponManager weaponManager", "+Receive()", "+ResetInput()"], ["InputSystemV2RuntimeBehaviour"]),
+    members: [
+      { sig: "+Receive(sample)", desc: "공격 입력 단계를 판별해 조준 시작, 조작 상태 반영, 공격 해제 또는 취소를 처리합니다." },
+      { sig: "-Begin(sample)", desc: "현재 무기를 찾아 이번 공격 조작의 시작 시점을 기록하고 초기 상태를 적용합니다." },
+      { sig: "-ApplyState(sample)", desc: "진행 중인 공격의 조준 방향과 차징 진행도를 무기의 기존 입력 처리에 반영합니다." },
+      { sig: "-Release(sample)", desc: "마지막 조준과 차징을 반영하고 발사 조건을 충족하면 무기에 입력 해제를 전달합니다." },
+      { sig: "-Cancel(pointer)", desc: "취소된 포인터의 공격 추적을 끝내고 연결된 무기 상태를 정리합니다." },
+      { sig: "+ResetInput()", desc: "진행 중인 공격에 연결된 무기를 비활성화하고 모든 입력 추적 기록을 비웁니다." },
+    ],
+    links: ["InputSystemV2RuntimeBehaviour"],
   }),
 
   ShieldDefenseInputAdapter: cls({
@@ -222,7 +278,15 @@ Object.assign(nodes, {
     next: "감도 설정은 Adapter 입력 경계 또는 궤도 회전 정책으로 확장할 수 있습니다.",
     classes: ["InputSystemV2RuntimeBehaviour"], evidence: [],
     code: [code("InputSystemV2/Integration/ShieldDefenseInputAdapter.cs", "Receive", ["Receive", "Begin", "ApplyDirection", "End"])],
-    graph: classGraph("ShieldDefenseInputAdapter", ["-WeaponManager weaponManager", "+Receive()", "+ResetInput()"], ["InputSystemV2RuntimeBehaviour"]),
+    members: [
+      { sig: "-ShieldOrbitController activeOrbitController", desc: "현재 방어 포인터에 연결돼 방향 변경과 회전 해제를 수행할 방패의 회전 제어기입니다." },
+      { sig: "+Receive(sample)", desc: "방어 입력 단계에 따라 방패 조작을 시작하고 방향을 반영하거나 회전을 끝냅니다." },
+      { sig: "-Begin(sample)", desc: "현재 방패에 조작을 연결하고 시작 방향이 유효하면 곧바로 적용합니다." },
+      { sig: "-ApplyDirection(sample)", desc: "현재 방어 포인터의 유효한 방향을 방패 궤도 회전에 반영합니다." },
+      { sig: "-End(pointer)", desc: "현재 방어를 조작하는 포인터의 종료나 취소가 들어오면 방패 조작을 초기화합니다." },
+      { sig: "+ResetInput()", desc: "방패의 회전 정지를 요청하고 연결된 회전 제어기와 포인터 추적 상태를 비웁니다." },
+    ],
+    links: ["InputSystemV2RuntimeBehaviour"],
   }),
 
   InputSystemV2RuntimeBehaviour: cls({
@@ -234,11 +298,20 @@ Object.assign(nodes, {
     next: "씬 참조를 자동 바인딩하는 Installer를 추가하면 제품 프리팹 배치가 단순해집니다.",
     classes: ["UnityPointerInputDriver", "WeaponAttackInputAdapter", "ShieldDefenseInputAdapter"], evidence: [],
     code: [code("InputSystemV2/Integration/InputSystemV2RuntimeBehaviour.cs", "BuildPipeline", ["Awake", "BuildPipeline", "ApplyCombatLayout", "ResetRuntime"])],
-    graph: classGraph("InputSystemV2RuntimeBehaviour", ["-IPointerFrameSink runtimePipeline", "+ApplyCombatLayout()", "+ResetRuntime()", "-BuildPipeline()"], ["UnityPointerInputDriver", "WeaponAttackInputAdapter", "ShieldDefenseInputAdapter"]),
+    members: [
+      { sig: "-IPointerFrameSink runtimePipeline", desc: "포인터 입력과 프레임 완료를 전달하고 초기화할 수 있는 V2 입력 처리 경로입니다." },
+      { sig: "-BuildPipeline()", desc: "입력 차단과 이동 필터, 프레임 병합, 공격·방어 해석 및 어댑터를 순서대로 연결합니다." },
+      { sig: "+ApplyCombatLayout(layout)", desc: "공격과 방어를 나누는 새 화면 배치를 적용하고 변경 시 기존 입력을 정리합니다." },
+      { sig: "+ResetRuntime()", desc: "입력 필터, 병합기, 조작 추적기와 장비 입력의 진행 상태를 초기화합니다." },
+      { sig: "+BeginExternalInput()", desc: "실시간 입력을 중단하고 벤치마크 등의 외부 입력을 받을 준비를 합니다." },
+      { sig: "+SubmitExternalSample(sample)", desc: "외부 입력 모드에서 가져온 포인터 샘플을 같은 V2 처리 경로에 투입합니다." },
+      { sig: "+CompleteExternalFrame()", desc: "외부 입력의 프레임이 끝나면 대기 중인 이동을 전달하고 공격 차징을 갱신합니다." },
+    ],
+    links: ["UnityPointerInputDriver", "WeaponAttackInputAdapter", "ShieldDefenseInputAdapter"],
   }),
 
   LegacyInputProvider: cls({
-    title: "V1 InputProvider",
+    title: "LegacyInputProvider",
     summary: "Enhanced Touch와 Mouse를 직접 읽어 기존 TouchRouter로 전달하는 V1 입력 시작점입니다.",
     intent: "개선 전 기준선을 숨기지 않고 V2와 직접 비교합니다.",
     issue: "수집 주기와 게임 로직 갱신 주기가 프레임 이벤트 체인에 연결됩니다.",
@@ -246,11 +319,17 @@ Object.assign(nodes, {
     next: "V2 전환 검증이 끝나면 제품 씬에서는 비활성화합니다.",
     classes: ["LegacyGestureAnalyzer", "V1BenchmarkInputAdapter"], evidence: [],
     code: [code("InputSystem/InputProvider.cs", "Update", ["Update", "SimulateMouseAsTouch", "IsUIBlocked"])],
-    graph: classGraph("LegacyInputProvider", ["+Update()", "-ProcessTouches()", "-ProcessMouse()"], ["LegacyGestureAnalyzer", "V1BenchmarkInputAdapter"]),
+    members: [
+      { sig: "-TouchRouter touchRouter", desc: "V1에서 터치와 마우스로 만든 입력을 화면 영역에 따라 전달하는 라우터입니다." },
+      { sig: "-Update()", desc: "활성 터치를 매 프레임 읽어 라우터에 전달하고 마우스 입력도 터치처럼 처리합니다." },
+      { sig: "-SimulateMouseAsTouch()", desc: "마우스 버튼 조작을 터치 단계로 바꿔 기존 터치 입력 경로에 전달합니다." },
+      { sig: "-IsUIBlocked(pointerId) bool", desc: "해당 포인터가 사용자 인터페이스에 걸려 게임 입력을 막아야 하는지 확인합니다." },
+    ],
+    links: ["LegacyGestureAnalyzer", "V1BenchmarkInputAdapter"],
   }),
 
   LegacyGestureAnalyzer: cls({
-    title: "V1 GestureAnalyzer",
+    title: "LegacyGestureAnalyzer",
     summary: "V1 포인터 상태와 매 프레임 지속 입력 이벤트를 생성합니다.",
     intent: "V2에서 줄이려 한 반복 처리 구간의 기준선입니다.",
     issue: "활성 Gesture가 유지되면 작은 상태 변화에도 GestureUpdate 비용이 누적됩니다.",
@@ -258,7 +337,14 @@ Object.assign(nodes, {
     next: "V1은 성능 비교와 안전한 롤백 기준으로 유지합니다.",
     classes: ["AttackGestureInterpreter", "DefenseGestureInterpreter"], evidence: [],
     code: [code("InputSystem/GestureAnalyzer.cs", "Update", ["Update", "ReceiveRawTouch", "OnTouchMoved"])],
-    graph: classGraph("LegacyGestureAnalyzer", ["+UpdateGesture()", "+OnInputStay"], ["AttackGestureInterpreter", "DefenseGestureInterpreter"]),
+    members: [
+      { sig: "+ReceiveRawTouch(fingerId, touchPos, phase)", desc: "터치 단계마다 추적을 시작하고 이동 위치를 갱신하거나 종료합니다." },
+      { sig: "-Update()", desc: "매 프레임 추적 중인 터치의 조작 상태를 확인하고 지속 입력 이벤트를 발생시킵니다." },
+      { sig: "-OnTouchMoved(fingerId, pos)", desc: "해당 손가락의 위치와 이동 거리를 갱신하고 드래그와 차징 판정에 반영합니다." },
+      { sig: "+Action~InputContext~ OnInputStay", desc: "누르고 있는 동안 이동과 차징 상태를 담은 입력을 매 프레임 구독자에게 전달합니다." },
+      { sig: "+ResetTracking(notifyCancellation)", desc: "추적 중인 터치를 모두 지우고 요청 시 취소 이벤트를 보내 연결된 조작을 정리합니다." },
+    ],
+    links: ["AttackGestureInterpreter", "DefenseGestureInterpreter"],
   }),
 
   V1BenchmarkInputAdapter: cls({
@@ -266,8 +352,14 @@ Object.assign(nodes, {
     intent: "기존 V1 제품 코드를 수정하지 않고 동일 입력을 주입합니다.", issue: "EnhancedTouch 객체를 억지로 생성하면 비교 도구가 Unity 구현 세부사항에 묶입니다.",
     final: "V1이 요구하는 최소 입력 데이터로 변환해 TouchRouter 경로에 전달합니다.", next: "V1 제거 전까지 회귀 기준으로 유지합니다.",
     classes: ["V2BenchmarkInputAdapter", "InputComparisonBuildRunner"], evidence: [],
-    code: [code("Performance/InputComparison/V1BenchmarkInputAdapter.cs", "Process", ["Process"])],
-    graph: classGraph("V1BenchmarkInputAdapter", ["+Process()"], ["V2BenchmarkInputAdapter", "InputComparisonBuildRunner"]),
+    code: [code("Performance/InputComparison/V1BenchmarkInputAdapter.cs", "Receive", ["Receive"])],
+    members: [
+      { sig: "+BeginSequence(viewportSize, startTimestamp)", desc: "측정용 화면 크기를 적용하고 실시간 입력을 끈 뒤 기존 조작을 초기화합니다." },
+      { sig: "+Receive(sample)", desc: "공통 측정 샘플을 V1 화면 좌표와 터치 단계로 바꿔 기존 라우터에 넘깁니다." },
+      { sig: "+EndSequence()", desc: "측정 시퀀스가 종료되면 V1 입력의 추적 상태를 비우고 샘플 처리를 끝냅니다." },
+      { sig: "+ResumeLiveInput()", desc: "측정 중 비활성화한 V1 실시간 입력을 다시 켭니다." },
+    ],
+    links: ["V2BenchmarkInputAdapter", "InputComparisonBuildRunner"],
   }),
 
   V2BenchmarkInputAdapter: cls({
@@ -275,8 +367,15 @@ Object.assign(nodes, {
     intent: "실제 Source를 교체해도 파이프라인 의미가 유지되는지 검증합니다.", issue: "Live 입력과 합성 입력이 동시에 들어오면 결과가 오염됩니다.",
     final: "측정 중 외부 입력 모드로 전환하고 종료 후 Live 입력 상태를 복구합니다.", next: "Recorded device trace 재생으로 확장할 수 있습니다.",
     classes: ["V1BenchmarkInputAdapter", "InputComparisonBuildRunner"], evidence: [],
-    code: [code("Performance/InputComparison/V2BenchmarkInputAdapter.cs", "Process", ["Process"])],
-    graph: classGraph("V2BenchmarkInputAdapter", ["+Process()"], ["V1BenchmarkInputAdapter", "InputComparisonBuildRunner"]),
+    code: [code("Performance/InputComparison/V2BenchmarkInputAdapter.cs", "Receive", ["Receive"])],
+    members: [
+      { sig: "+BeginSequence(viewportSize, startTimestamp)", desc: "화면 크기와 시퀀스 시작 시각을 설정하고 V2 경로를 외부 입력 모드로 전환합니다." },
+      { sig: "+Receive(sample)", desc: "공통 측정 샘플의 좌표와 시각, 조작 단계를 V2 포인터 입력으로 변환해 넣습니다." },
+      { sig: "+CompleteFrame()", desc: "V2 경로에 측정 프레임이 끝났음을 알려 이동 병합과 시간 기반 차징을 처리하게 합니다." },
+      { sig: "+EndSequence()", desc: "측정 시퀀스를 마치고 V2 경로에 외부 입력이 끝났음을 알립니다." },
+      { sig: "+ResumeLiveInput()", desc: "측정 이후 V2 경로가 실제 터치와 마우스 입력을 다시 받도록 전환합니다." },
+    ],
+    links: ["V1BenchmarkInputAdapter", "InputComparisonBuildRunner"],
   }),
 
   BenchmarkPointerSequencePlayer: cls({
@@ -285,7 +384,13 @@ Object.assign(nodes, {
     final: "정해진 Timestamp와 Sample 순서를 Target 계약으로 전달합니다.", next: "복수 포인터 시나리오를 추가할 수 있습니다.",
     classes: ["V1BenchmarkInputAdapter", "V2BenchmarkInputAdapter"], evidence: [],
     code: [code("Performance/InputComparison/BenchmarkPointerSequencePlayer.cs", "Play", ["Play"])],
-    graph: classGraph("BenchmarkPointerSequencePlayer", ["+Play()"], ["V1BenchmarkInputAdapter", "V2BenchmarkInputAdapter"]),
+    members: [
+      { sig: "+Play(sequence, target, viewportSize)", desc: "입력 처리 대상을 준비하고 공통 측정 시퀀스를 재생할 시작 시간을 기록합니다." },
+      { sig: "+Stop()", desc: "시퀀스 재생을 중지하고 현재 측정 대상에 입력 종료를 전달합니다." },
+      { sig: "-ProcessCurrentFrame()", desc: "재생 시간까지 예약된 샘플을 순서대로 보내고 해당 프레임의 입력을 마감합니다." },
+      { sig: "-EndPlayback(notifyCompletion)", desc: "재생 상태를 정리하고 입력 대상에 종료를 전달한 뒤 필요하면 재생 완료를 알립니다." },
+    ],
+    links: ["V1BenchmarkInputAdapter", "V2BenchmarkInputAdapter"],
   }),
 
   InputProfilerRecorderSession: cls({
@@ -293,8 +398,14 @@ Object.assign(nodes, {
     intent: "Profiler 창 수동 판독 대신 반복 가능한 수치를 만듭니다.", issue: "Recorder 순환 버퍼가 작으면 오래된 샘플 유실로 개선율이 왜곡됩니다.",
     final: "시나리오 조건에 맞는 Capacity와 종료 프레임을 보장하고 Metric Summary를 생성합니다.", next: "GC Alloc과 P99 수집을 추가할 예정입니다.",
     classes: ["InputComparisonBatchStatistics", "InputComparisonBuildRunner"], evidence: [],
-    code: [code("Performance/InputComparison/InputProfilerRecorderSession.cs", "Start", ["Start", "Stop"])],
-    graph: classGraph("InputProfilerRecorderSession", ["+Start()", "+Stop()"], ["InputComparisonBatchStatistics", "InputComparisonBuildRunner"]),
+    code: [code("Performance/InputComparison/InputProfilerRecorderSession.cs", "Start", ["Start", "StopAndCollect"])],
+    members: [
+      { sig: "+Start(version, capacity)", desc: "측정할 입력 버전에 해당하는 실행 구간의 시간과 호출 횟수 기록을 시작합니다." },
+      { sig: "+StopAndCollect() IReadOnlyList~ProfilerMetricSummary~", desc: "실행 구간별 기록을 멈추고 시간과 호출 횟수를 요약한 뒤 기록 자원을 반환합니다." },
+      { sig: "+Dispose()", desc: "열려 있는 실행 구간 기록기를 모두 반환하고 목록을 비웁니다." },
+      { sig: "-AddRecorder(markerName, capacity)", desc: "지정한 구간의 기록기를 만들어 한 프레임 안의 샘플을 합산하도록 설정합니다." },
+    ],
+    links: ["InputComparisonBatchStatistics", "InputComparisonBuildRunner"],
   }),
 
   InputComparisonBatchStatistics: cls({
@@ -303,7 +414,14 @@ Object.assign(nodes, {
     final: "정렬된 Run 결과에서 선형 보간으로 P95를 계산합니다.", next: "반복 수 증가 시 신뢰구간을 추가할 수 있습니다.",
     classes: ["InputProfilerRecorderSession", "InputComparisonBuildRunner"], evidence: [],
     code: [code("Performance/InputComparison/InputComparisonBatchStatistics.cs", "Create", ["Create"])],
-    graph: classGraph("InputComparisonBatchStatistics", ["+Average", "+Median", "+P95", "+Max"], ["InputProfilerRecorderSession", "InputComparisonBuildRunner"]),
+    members: [
+      { sig: "+Create(version, runs) InputComparisonBatchStatistics", desc: "반복 측정 결과를 모아 구간별 통계와 각 실행의 구간 합계 통계를 계산합니다." },
+      { sig: "+double AverageMarkerTotalMilliseconds", desc: "같은 입력 버전에서 실행별로 합산한 구간 시간의 평균을 밀리초로 보관합니다." },
+      { sig: "+double MedianMarkerTotalMilliseconds", desc: "같은 입력 버전에서 실행별로 합산한 구간 시간의 중앙값을 밀리초로 보관합니다." },
+      { sig: "+double P95MarkerTotalMilliseconds", desc: "같은 입력 버전에서 실행별로 합산한 구간 시간의 95번째 백분위수를 밀리초로 보관합니다." },
+      { sig: "+double MaximumMarkerTotalMilliseconds", desc: "같은 입력 버전에서 실행별로 합산한 구간 시간 중 최댓값을 밀리초로 보관합니다." },
+    ],
+    links: ["InputProfilerRecorderSession", "InputComparisonBuildRunner"],
   }),
 
   InputComparisonBuildRunner: cls({
@@ -311,8 +429,15 @@ Object.assign(nodes, {
     intent: "Editor 결과를 최종 성능 근거로 사용하지 않습니다.", issue: "무제한 FPS와 VSync 차이는 Recorder Capacity와 프레임 호출량을 바꿉니다.",
     final: "60 FPS, VSync 0을 적용하고 측정 후 원래 설정을 복원하며 기기 정보와 결과를 저장합니다.", next: "CI 기기 팜과 기준치 회귀 실패 판정으로 확장할 수 있습니다.",
     classes: ["InputProfilerRecorderSession", "InputComparisonBatchStatistics"], evidence: [],
-    code: [code("Performance/InputComparison/InputComparisonBuildRunner.cs", "Start", ["Start", "RunBenchmark"])],
-    graph: classGraph("InputComparisonBuildRunner", ["+Start()", "-RunBenchmark()", "-WriteResult()"], ["InputProfilerRecorderSession", "InputComparisonBatchStatistics"]),
+    code: [code("Performance/InputComparison/InputComparisonBuildRunner.cs", "OnEnable", ["OnEnable", "StartBenchmarkWhenReady"])],
+    members: [
+      { sig: "-OnEnable()", desc: "측정 완료 알림을 구독하고 실행 조건을 확인하는 자동 시작 절차를 예약합니다." },
+      { sig: "-StartBenchmarkWhenReady() IEnumerator", desc: "빌드 설정과 준비 상태를 확인한 뒤 지정한 대기 시간을 거쳐 반복 측정을 시작합니다." },
+      { sig: "-ApplyBenchmarkFramePacing()", desc: "측정 전에 목표 프레임 속도를 설정하고 설정값에 따라 수직 동기화를 끕니다." },
+      { sig: "-HandleBatchComparisonCompleted(result)", desc: "반복 측정 결과와 기기 정보를 문서에 모아 JSON으로 저장하고 프레임 설정을 복구합니다." },
+      { sig: "-RestoreFramePacing()", desc: "측정이 끝나면 변경 전의 목표 프레임 속도와 수직 동기화 설정을 복구합니다." },
+    ],
+    links: ["InputProfilerRecorderSession", "InputComparisonBatchStatistics"],
   }),
 });
 

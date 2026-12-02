@@ -28,12 +28,18 @@
 | 핵심 기술 | Photon Fusion, Unity Input System, ScriptableObject, URP, VFX Graph |
 | 직접 구현·재구성 | Input System V2, Projectile Behavior/Augment, ElementField Grid, Photon Fusion 전투 통합 |
 
-<details>
-<summary>주요 사례 바로가기</summary>
+## 한 판의 플레이 흐름과 사례
 
-- [Grid Cell 기반 속성 전장](https://sj97p.github.io/Shield-Shot-CodeMap/#case=grid-cell)
-- [양손 조작 Input V1 → V2](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2)
-- [증강 조합과 투사체 행동 주입](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment)
-- [Photon Fusion 1대1 전투 연동](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp)
+```mermaid
+flowchart LR
+  A["① 양손 조작<br/>왼손 방패 · 오른손 조준"] --> B["② 발사·증강<br/>고른 증강이 화살에 붙음"]
+  B --> C["③ 필드 반응<br/>화살 속성이 지형과 반응"]
+  C --> D["④ 1대1 PvP<br/>같은 전투를 네트워크로"]
+```
 
-</details>
+| 흐름 | 플레이에서 일어나는 일 | 사례 (코드맵) |
+|---|---|---|
+| ① 양손 조작 | 터치 시작 위치로 공격·방어를 나누고, 손떨림 같은 잡음은 입력 단계에서 거른다 | [양손 조작 Input V1 → V2](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2) |
+| ② 발사·증강 | 웨이브마다 고른 증강(분열·반사·관통·속성)이 화살 행동으로 조립된다 | [증강 조합과 투사체 행동 주입](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment) |
+| ③ 필드 반응 | 불·바람·얼음 화살이 풀·모래·물 지형과 만나 전장 상태가 바뀐다 | [Grid Cell 기반 속성 전장](https://sj97p.github.io/Shield-Shot-CodeMap/#case=grid-cell) |
+| ④ 1대1 PvP | 고른 무기·속성·증강을 상대 화면에서도 같은 화살로 복구한다 | [Photon Fusion 1대1 전투 연동](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) |

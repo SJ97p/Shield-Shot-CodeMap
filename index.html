@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shield & Shot Code Map</title>
-  <link rel="stylesheet" href="style.css?v=20260801-benchmark2" />
+  <link rel="stylesheet" href="style.css?v=20261202-members" />
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.6/dist/mermaid.min.js"></script>
 </head>
 <body>
@@ -12,6 +12,7 @@
     <div>
       <p class="eyebrow">System Design Portfolio</p>
       <h1>Shield & Shot Code Map</h1>
+      <p class="project-context">왼손 방패로 막고 오른손으로 조준해 몬스터 웨이브를 막는 모바일 디펜스 슈팅 · <a href="https://github.com/SJ97p/Shield-Shot-CodeMap#readme" target="_blank" rel="noreferrer">게임 소개는 README에서 보기 →</a></p>
     </div>
     <nav class="toplinks" aria-label="CodeMap navigation and external links">
       <button class="app-nav is-active" type="button" data-app-view="cases">사례로 보기</button>
@@ -69,6 +70,17 @@
         <div id="graph" class="mermaid"></div>
       </div>
 
+      <section id="member-section" class="member-section" hidden>
+        <div class="section-head">
+          <h2>멤버·함수 설명</h2>
+          <p>이름을 누르면 오른쪽 코드에서 선언 위치로 이동합니다.</p>
+        </div>
+        <table class="member-table">
+          <thead><tr><th scope="col">멤버</th><th scope="col">역할</th></tr></thead>
+          <tbody id="member-list"></tbody>
+        </table>
+      </section>
+
       <section id="benchmark-report" class="benchmark-report" hidden></section>
 
       <section id="detail-grid" class="detail-grid">
@@ -90,20 +102,20 @@
         </article>
       </section>
 
+      <section id="evidence-section" class="evidence-section">
+        <div class="section-head">
+          <h2>실행 화면</h2>
+          <p>화면을 누르면 영상이 재생됩니다.</p>
+        </div>
+        <div id="evidence" class="evidence-grid"></div>
+      </section>
+
       <section id="script-section" class="script-section">
         <div class="section-head">
-          <h2>Core Scripts</h2>
+          <h2>핵심 스크립트</h2>
           <p>선택한 시스템을 구성하는 핵심 스크립트입니다. 클래스명을 누르면 상세 다이어그램으로 이동합니다.</p>
         </div>
         <div id="script-list" class="script-list"></div>
-      </section>
-
-      <section id="evidence-section" class="evidence-section">
-        <div class="section-head">
-          <h2>Evidence</h2>
-          <p>GIF/이미지를 클릭하면 크게 볼 수 있습니다.</p>
-        </div>
-        <div id="evidence" class="evidence-grid"></div>
       </section>
     </section>
 
@@ -124,11 +136,12 @@
   <dialog id="media-modal" class="media-modal">
     <button id="modal-close" class="modal-close" type="button">Close</button>
     <img id="modal-image" alt="" />
+    <video id="modal-video" controls muted loop playsinline preload="none" hidden></video>
     <p id="modal-caption"></p>
   </dialog>
 
-  <script src="app.js?v=20261112-pvp-case"></script>
+  <script src="app.js?v=20261202-members"></script>
   <script src="input-v2-source-cache.js"></script>
-  <script src="input-v2.js?v=20260802-ko"></script>
+  <script src="input-v2.js?v=20261202-members"></script>
 </body>
 </html>
