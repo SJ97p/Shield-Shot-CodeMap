@@ -758,10 +758,12 @@ const cases = [
     id: "grid-cell",
     number: "03",
     step: "필드 반응",
+    axis: "reaction",
     heroMedia: "waterIce",
     title: "같은 라운드, 다른 전장 — 랜덤 필드와 속성 반응",
     nodeId: "field",
-    card: "판마다 새로 생성되는 지형 위에서 불·바람·얼음 화살이 지형과 반응하도록, 전장을 칸 단위 데이터로 관리한 사례",
+    card: "판마다 바뀌는 지형을 보고 불·바람·얼음 화살을 어디에 쏠지 고르게 만든 랜덤 필드와 속성 반응",
+    play: "불 화살은 풀에서 넓게 번지고, 바람 화살은 사막에서 열풍 화염 지대를 만들고, 얼음 화살은 이어진 물웅덩이 전체를 얼립니다. 가까워도 물길이 끊긴 웅덩이는 그대로 남습니다. 바람 화살이 지나간 자리를 다음 화살이 지나면 빨라집니다.",
     intent: "같은 라운드를 다시 해도 다른 플레이 경험이 되게 하는 것이 전체 기획의 중심이었습니다. 플레이어가 전장에 들어오자마자 지형을 보고 '여기서 이렇게 쓰면 유리하겠다'는 전략을 떠올리게 하고 싶었습니다.",
     design: "지형·물웅덩이·반사벽을 판마다 새로 생성하고(몬스터 랜덤 스폰은 팀원 담당), 화살 속성이 지형과 반응하게 했습니다. 불은 풀에서 더 넓게 번지고, 바람과 사막이 만나면 열풍 화염 지대가 생기며, 얼음은 물웅덩이를 얼려 몬스터를 느리게 합니다. 바람 화살이 지나간 자리에는 바람 칸이 남고, 다음 화살이 그 칸을 지나면 빨라집니다. 어떤 증강을 골랐고 어디를 쏘느냐에 따라 전장이 바뀝니다.",
     build: "전장을 칸 단위 데이터로 나눠 칸마다 지형과 속성 상태를 남기고, 속성끼리 만났을 때의 반응은 별도 규칙(Resolver)으로 분리했습니다. 화살 위치를 칸 좌표로 바꿔 상태를 칠하고, 반응 결과를 효과·상태이상·연출이 읽고, 바뀐 칸은 다시 다음 화살의 행동을 바꿉니다.",
@@ -778,10 +780,12 @@ const cases = [
     id: "input-v1-v2",
     number: "01",
     step: "양손 조작",
+    axis: "combat",
     heroStat: { value: "76.36% · 65.83%", label: "입력 처리 구간 누적 비용 감소 (Windows · Galaxy S23+)", note: "같은 드래그 입력을 V1·V2에 10회씩 주입해 측정" },
     title: "손이 엇갈려도 흔들리지 않는 양손 조작",
     nodeId: "inputV2",
-    card: "터치를 시작한 위치로 방패·공격 역할을 고정하고, 손떨림은 입력 단계에서 걸러낸 Input V1 → V2",
+    card: "두 손가락이 화면 가운데를 넘나들거나 엇갈려도 방패는 방패로, 조준은 조준으로 남게 만든 양손 조작",
+    play: "손가락을 처음 댄 쪽으로 방패와 조준이 정해지고, 손을 뗄 때까지 바뀌지 않습니다. 손끝이 떨리는 정도의 작은 움직임은 조준선과 방패에 전달되지 않습니다.",
     intent: "왼손으로 방패를 들어 막고 오른손으로 조준해 쏘는, 콜로세움 결투사 같은 긴장감이 이 게임의 출발점입니다. 플레이어가 세운 전략대로 정확히 막고 쏠 수 있어야 했습니다.",
     design: "화면을 반으로 나눠 입력을 받으면 손가락이 경계를 넘거나 엇갈릴 때 방패와 공격이 뒤바뀝니다. 기획 단계에서 이를 예상하고, '역할은 터치를 시작한 위치로 정하고 손을 뗄 때까지 유지한다'를 처음부터 규칙으로 정했습니다. 또 의도한 만큼만 움직이도록, 손떨림 같은 작은 흔들림은 조준과 방패에 전달하지 않기로 했습니다.",
     build: "입력을 수집 → 걸러내기 → 역할 배정 → 해석 → 무기·방패 연결 단계로 나눴습니다. 작은 흔들림은 걸러내기 단계에서, 역할 유지는 역할 배정 단계에서 한 번만 판단하므로 무기와 방패는 정리된 입력만 받습니다.",
@@ -798,10 +802,12 @@ const cases = [
     id: "projectile-augment",
     number: "02",
     step: "발사·증강",
+    axis: "augment",
     heroMedia: "augment",
     title: "고를 때마다 다른 무기가 되는 증강",
     nodeId: "augment",
-    card: "난반사·분열·번개·불·얼음·독·바람 효과를 화살 밖의 행동 단위로 조립해, 효과끼리 겹쳐 새로운 화살이 되게 만든 증강 구조",
+    card: "웨이브마다 고른 증강이 화살을 갈라지고 튀게 만들어, 같은 웨이브도 다른 무기로 넘기게 한 증강",
+    play: "증강을 고르면 화살이 갈라지고 벽과 몬스터에 맞아 예측하기 어려운 방향으로 튑니다. 분열과 난반사를 함께 골라도 난반사가 살아 있고, 갈라진 화살은 다시 갈라지지 않습니다.",
     intent: "같은 웨이브를 다시 막는 느낌을 피하고 싶었습니다. 웨이브마다 증강을 고를 때 '이번엔 이 효과로 넘길 수 있겠다'는 기대가 생기게 하는 것이 목표였습니다.",
     design: "증강이 수치만 올리지 않고 화살의 행동 자체를 바꾸게 했습니다(직접 만든 효과 7종: 난반사·분열·번개·불·얼음·독·바람). 규칙은 두 가지입니다. 난반사는 예측할 수 없게 튀어야 재미있으므로 다른 효과와 겹쳐도 사라지면 안 되고, 성장은 체감되되 초반부터 과하게 강해지면 안 됩니다.",
     build: "효과를 화살 안의 조건문으로 넣지 않고, 이동·충돌·피격 시점에 붙는 행동 단위로 만들어 발사할 때 조립했습니다. 그래서 효과끼리 조합되고, 팀원도 같은 방식으로 효과를 더할 수 있었습니다(보정·연출 포함 15종). 화살 본체는 이 조립 구조를 정비할 때만 고쳤습니다.",
@@ -818,10 +824,12 @@ const cases = [
     id: "fusion-pvp",
     number: "04",
     step: "1대1 PvP",
+    axis: "duel",
     heroMedia: "pvpFeedback",
     title: "상대 화살은 막고 내 화살은 맞히는 1대1 결투",
     nodeId: "pvpProjectile",
-    card: "선택한 무기·속성·증강을 네트워크 화살로 되살리고, 피격·연출까지 두 화면에 같은 사건으로 보이게 한 Photon Fusion 연동",
+    card: "내가 고른 증강과 무기 속성이 상대 화면에서도 그대로 날아가, 막고 맞히는 순간이 두 화면에 같이 보이는 1대1 결투",
+    play: "두 플레이어가 같은 전장에서 싸우고, 화살은 상대 화면에서도 고른 증강대로 날아갑니다. 맞힌 순간의 피격 이펙트와 피해 숫자가 두 화면에 함께 뜹니다. 바람·얼음 칸 연출의 상대 화면 표시는 데모에서 최종 확인하지 못했습니다.",
     intent: "왼손 방어·오른손 사격은 콜로세움 결투사 같은 조작입니다. 1대1에서는 증강과 무기 속성에 따라 상대를 다르게 공략하고, 상대 화살은 막고 내 화살은 맞히는 짜릿함을 주고 싶었습니다.",
     design: "공략이 다양하려면 PvP에서도 증강이 수치가 아니라 화살 행동으로 살아 있어야 했습니다. 맞힌 순간의 피격 연출과 피해 숫자도 두 화면에서 같은 사건으로 보여야 하고, 두 플레이어는 같은 전장에서 싸워야 했습니다.",
     build: "발사할 때 무기·속성과 증강 코드·레벨만 묶어 보내고, 받는 쪽에서 증강 구조의 행동 단위로 효과를 다시 붙였습니다. 화살 생성·피격·연출은 서로 다른 네트워크 메시지로 나눴고, 전장은 같은 시드로 두 화면에 같게 만들었습니다. 그 앞 단계인 1대1 매칭도 직접 만들어, 빠른 매칭으로 두 명이 모이면 각자의 진영을 정해 대전으로 넘깁니다.",
@@ -905,7 +913,7 @@ function mapAxisById(id) {
 }
 
 function mapDesText(list) {
-  return list.map((n) => `DES-0${n} ${systemMap.des[n]}`).join(" · ");
+  return list.map((n) => systemMap.des[n]).join(" · ");
 }
 
 function setMapHash() {
@@ -989,7 +997,7 @@ function mapAxisCard(axis, index, onlyMine) {
   const tag = onlyMine ? "div" : "button";
   const attrs = onlyMine ? "" : ` type="button" data-map-go="${axis.id}"`;
   return `<${tag} class="map-axis"${attrs}>
-      <span class="map-axis-no">${index + 1} · DES ${axis.des.map((n) => `0${n}`).join("·")}</span>
+      <span class="map-axis-no">${index + 1}</span>
       <h3>${escapeHtml(axis.title)}</h3>
       ${inner}
     </${tag}>`;
@@ -1007,7 +1015,7 @@ function renderMapTop() {
 }
 
 function renderMapAxis(axis) {
-  const desLine = axis.des.length ? `<p class="map-des">${escapeHtml(mapDesText(axis.des))}</p>` : `<p class="map-des">모든 축을 받치는 뼈대</p>`;
+  const desLine = axis.des.length ? `<p class="map-des">노린 재미 · ${escapeHtml(mapDesText(axis.des))}</p>` : `<p class="map-des">모든 축을 받치는 뼈대</p>`;
   return `${desLine}
     <div class="map-nodes">${axis.nodes.map((id) => {
       const n = systemMap.nodes[id];
@@ -1031,7 +1039,7 @@ function renderMapNode(n) {
       <dl>
         <dt>하는 일</dt><dd>${escapeHtml(n.does)}</dd>
         <dt>구현</dt><dd>${escapeHtml(n.by)}</dd>
-        <dt>기획 축</dt><dd>${axis && axis.des.length ? escapeHtml(mapDesText(axis.des)) : "—"}</dd>
+        <dt>노린 재미</dt><dd>${axis && axis.des.length ? escapeHtml(mapDesText(axis.des)) : "—"}</dd>
         <dt>코드</dt><dd><code>${escapeHtml(n.code)}</code></dd>
       </dl>
       ${actions ? `<div class="map-actions">${actions}</div>` : ""}
@@ -1042,7 +1050,7 @@ function renderMapMine() {
   const axisOf = (id) => [...systemMap.axes, systemMap.base].find((axis) => axis.nodes.includes(id));
   const link = (id) => `<button type="button" class="map-chip is-${systemMap.nodes[id].owner}" data-map-node="${axisOf(id).id}/${id}">${escapeHtml(systemMap.nodes[id].title)}</button>`;
   return `
-    <p class="map-des">같은 축 배치에서 직접 구현했거나 뼈대를 만든 노드만 남겼습니다.</p>
+    <p class="map-des">같은 축 배치에서 직접 구현했거나 뼈대를 만든 노드만 남겼습니다. 1 무기 얻기는 기획만 하고 구현은 팀원이 맡아 비워 두었습니다.</p>
     <div class="map-axes is-mine">${systemMap.axes.map((axis, i) => mapAxisCard(axis, i, true)).join("")}</div>
     <section class="map-chain">
       <h3>핵심 전투 사슬 · 코드로 확인한 연결</h3>
@@ -1137,10 +1145,16 @@ function getCase(id) {
   return cases.find((item) => item.id === id) || null;
 }
 
+// 사례 번호 대신 시스템 지도·Explorer와 같은 축 번호(한 판의 순서)로 표시한다.
+function caseAxisLabel(item) {
+  const index = systemMap.axes.findIndex((axis) => axis.id === item.axis);
+  return index < 0 ? item.step : `${index + 1} ${systemMap.axes[index].title}`;
+}
+
 function renderCaseCards() {
   els.caseCards.innerHTML = cases.map((item) => `
     <article class="case-card">
-      <p class="case-number">CASE ${escapeHtml(item.number)} · 플레이 흐름 ${escapeHtml(item.step)}</p>
+      <p class="case-number">${escapeHtml(caseAxisLabel(item))}</p>
       <h3>${escapeHtml(item.title)}</h3>
       <p>${escapeHtml(item.card)}</p>
       <button type="button" class="case-open" data-case-id="${escapeHtml(item.id)}">사례 읽기 →</button>
@@ -1173,19 +1187,30 @@ function renderCaseDetail(item) {
         <span class="play-badge" aria-hidden="true">▶ 재생</span>
         <span class="case-hero-caption">${escapeHtml(heroItem.caption)}</span>
       </button>`
-    : item.heroStat
-      ? `<div class="case-hero-stat">
-          <strong>${escapeHtml(item.heroStat.value)}</strong>
-          <span>${escapeHtml(item.heroStat.label)}</span>
-          <small>${escapeHtml(item.heroStat.note)}</small>
-        </div>`
-      : "";
+    : "";
+  // 측정 수치는 맨 위가 아니라 구현 근거 옆에 둔다. 맨 위는 플레이에서 보이는 것이다.
+  const stat = item.heroStat
+    ? `<div class="case-hero-stat">
+        <strong>${escapeHtml(item.heroStat.value)}</strong>
+        <span>${escapeHtml(item.heroStat.label)}</span>
+        <small>${escapeHtml(item.heroStat.note)}</small>
+      </div>`
+    : "";
+  const caseIndex = cases.indexOf(item);
+  const nextCase = cases[caseIndex + 1] || null;
+  const essay = typeof essays !== "undefined" ? essays.find((entry) => entry.caseId === item.id) : null;
+  const nextLinks = [
+    essay ? `<button type="button" class="case-open" data-case-essay="${escapeHtml(essay.id)}">에세이 · ${escapeHtml(essay.title)} — 한 판의 장면으로 읽기 →</button>` : "",
+    nextCase
+      ? `<button type="button" class="case-open" data-case-next="${escapeHtml(nextCase.id)}">다음 사례 · ${escapeHtml(caseAxisLabel(nextCase))} →</button>`
+      : `<button type="button" class="case-open" data-app-view="cases">사례 목록으로 →</button>`,
+  ].join("");
 
   els.caseDetail.hidden = false;
   els.caseDetail.innerHTML = `
     <header class="case-detail-head">
       <div>
-        <p class="case-number">SHIELD & SHOT · CASE ${escapeHtml(item.number)} · 플레이 흐름 ${escapeHtml(item.step)}</p>
+        <p class="case-number">SHIELD & SHOT · ${escapeHtml(caseAxisLabel(item))}</p>
         <h2>${escapeHtml(item.title)}</h2>
       </div>
       <button type="button" class="case-back" data-app-view="cases">사례 목록</button>
@@ -1193,8 +1218,8 @@ function renderCaseDetail(item) {
     <section class="case-hero${heroVisual ? "" : " is-text-only"}">
       <div class="case-hero-text">
         <p class="case-hero-summary">${escapeHtml(item.card)}</p>
-        <h3>확인한 결과</h3>
-        <p>${escapeHtml(item.evidence)}</p>
+        <h3>플레이에서 보이는 것</h3>
+        <p>${escapeHtml(item.play)}</p>
       </div>
       ${heroVisual}
     </section>
@@ -1205,8 +1230,9 @@ function renderCaseDetail(item) {
       <article class="is-wide"><h3>④ 만들며 막힌 문제와 해결</h3><ol class="case-problems">${problems}</ol></article>
     </div>
     <section class="case-flow"><h3>구현 흐름 (코드 기준)</h3><ol>${flow}</ol></section>
-    <section class="case-implementation"><h3>구현과 근거</h3><p>${escapeHtml(item.implementation)}</p></section>
+    <section class="case-implementation"><h3>구현과 근거</h3><p>${escapeHtml(item.implementation)}</p><h3>확인 방법</h3><p>${escapeHtml(item.evidence)}</p>${stat}</section>
     <footer class="case-feedback"><strong>돌아본 점</strong><p>${escapeHtml(item.feedback)}</p></footer>
+    <nav class="case-next" aria-label="이어서 읽기">${nextLinks}</nav>
     <div class="case-actions"><button class="case-cta" type="button" data-case-node="${escapeHtml(item.nodeId)}">CodeMap · 관련 구조와 코드 보기 <span aria-hidden="true">↓</span></button></div>
   `;
 
@@ -1215,6 +1241,13 @@ function renderCaseDetail(item) {
   });
   const heroButton = els.caseDetail.querySelector("[data-hero-media]");
   if (heroButton) heroButton.addEventListener("click", () => openMedia(heroItem));
+  const essayButton = els.caseDetail.querySelector("[data-case-essay]");
+  if (essayButton) essayButton.addEventListener("click", () => selectEssay(essayButton.dataset.caseEssay));
+  const nextButton = els.caseDetail.querySelector("[data-case-next]");
+  if (nextButton) nextButton.addEventListener("click", () => {
+    selectCase(nextButton.dataset.caseNext);
+    window.scrollTo({ top: 0 });
+  });
   els.caseDetail.querySelector("[data-case-node]").addEventListener("click", (event) => {
     const nodeId = event.currentTarget.dataset.caseNode;
     setAppView("systems", { updateHash: false, resetNode: false });
