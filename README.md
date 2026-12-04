@@ -1,4 +1,4 @@
-# Shield & Shot Code Map
+# Shield & Shot
 
 **Shield & Shot**은 왼손으로 방패를 들어 막고 오른손으로 조준해 쏘며 몬스터 웨이브를 버티는 Unity 기반 모바일 하이퍼캐주얼 슈팅 게임입니다. 기획 전체를 직접 맡았고, 6인 팀의 팀장·PM으로 개발했습니다.
 
