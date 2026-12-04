@@ -11,6 +11,7 @@ const evidence = {
   aimLine: { src: "assets/evidence/aim-line-projectile-alignment.gif", caption: "조준선과 실제 화살 경로가 일치하는 화면" },
   weaponShield: { src: "assets/evidence/network-weapon-shield-spawn.gif", caption: "두 클라이언트에서 무기·방패가 생성되는 화면" },
   pvpFeedback: { src: "assets/evidence/pvp-vfx-popup-sync.gif", caption: "PvP 피격 VFX와 데미지 팝업이 양쪽에 함께 보이는 화면" },
+  twoHand: { src: "assets/evidence/two-hand-shield-aim.webp", caption: "방패를 든 채 조준선을 당기는 양손 조작 화면" },
 };
 
 // 사이트는 GIF 대신 변환한 MP4와 정지 대표 프레임을 쓴다. 원본 GIF는 README용으로 남긴다.
@@ -57,10 +58,10 @@ const nodes = {
       pvp["PvP 네트워크 전투"]
       spawn["네트워크 무기·방패 생성"]
       hit["피격·VFX·팝업 동기화"]
-      input -->|"3 → 4"| augment
-      gen -->|"2 → 5"| field
-      augment -->|"4 → 5"| field
-      augment -->|"4 → 6"| pvp
+      input -->|"발사"| augment
+      gen -->|"물웅덩이"| field
+      augment -->|"속성 화살"| field
+      augment -->|"증강 전송"| pvp
       pvp --> spawn
       pvp --> hit
       pvp -.->|"실제 발사 기준"| aim`,
@@ -781,6 +782,7 @@ const cases = [
     number: "01",
     step: "양손 조작",
     scope: "양손 입력 V1 → V2",
+    heroMedia: "twoHand",
     heroStat: { value: "76.36% · 65.83%", label: "입력 처리 구간 누적 비용 감소 (Windows · Galaxy S23+)", note: "같은 드래그 입력을 V1·V2에 10회씩 주입해 측정" },
     title: "손이 엇갈려도 흔들리지 않는 양손 조작",
     nodeId: "inputV2",
@@ -916,10 +918,13 @@ function mapDesText(list) {
   return list.map((n) => systemMap.des[n]).join(" · ");
 }
 
-function setMapHash() {
+function mapHash() {
   const parts = [mapState.axis, mapState.node].filter(Boolean);
-  const hash = mapState.mode === "mine" ? "#map=mine" : parts.length ? `#map=${parts.join("/")}` : "#systems";
-  history.replaceState(null, "", hash);
+  return mapState.mode === "mine" ? "#map=mine" : parts.length ? `#map=${parts.join("/")}` : "#systems";
+}
+
+function setMapHash() {
+  writeHash(mapHash());
 }
 
 function renderSystemMap() {
@@ -940,7 +945,6 @@ function renderSystemMap() {
   root.innerHTML = `
     <div class="map-head">
       <div>
-        <p class="eyebrow">System Map</p>
         <h2>한 판의 순서로 본 전체 구조</h2>
         <p class="map-lead">축을 누르면 하위 구조가, 노드를 누르면 담당과 코드가 열립니다. 기획은 전부 본인이 했고, 색은 구현 담당입니다.</p>
       </div>
@@ -997,7 +1001,6 @@ function mapAxisCard(axis, index, onlyMine) {
   const tag = onlyMine ? "div" : "button";
   const attrs = onlyMine ? "" : ` type="button" data-map-go="${axis.id}"`;
   return `<${tag} class="map-axis"${attrs}>
-      <span class="map-axis-no">${index + 1}</span>
       <h3>${escapeHtml(axis.title)}</h3>
       ${inner}
     </${tag}>`;
@@ -1007,7 +1010,7 @@ function renderMapTop() {
   const base = systemMap.base;
   return `
     <div class="map-axes">${systemMap.axes.map((axis, i) => mapAxisCard(axis, i, false)).join("")}</div>
-    <p class="map-feedback">↺ 5 전장이 반응한다 → 4 증강으로 강해지기 · ${escapeHtml(systemMap.feedback.label)}</p>
+    <p class="map-feedback">↺ 전장이 반응한다 → 증강으로 강해지기 · ${escapeHtml(systemMap.feedback.label)}</p>
     <div class="map-base">
       <span>${escapeHtml(base.title)}</span>
       ${base.nodes.map((id) => `<button type="button" class="map-chip is-${systemMap.nodes[id].owner}" data-map-node="${base.id}/${id}">${escapeHtml(systemMap.nodes[id].title)}</button>`).join("")}
@@ -1030,7 +1033,7 @@ function renderMapAxis(axis) {
 function renderMapNode(n) {
   const axis = mapAxisById(mapState.axis);
   const actions = [
-    n.caseId ? `<button type="button" class="case-cta" data-map-case="${n.caseId}">사례 읽기 · 의도부터 해결까지</button>` : "",
+    n.caseId ? `<button type="button" class="case-cta" data-map-case="${n.caseId}">이 파트 읽기 · 기획부터 결과까지</button>` : "",
     n.codeNode && nodes[n.codeNode] ? `<button type="button" class="case-open" data-map-code="${n.codeNode}">구조와 코드 보기</button>` : "",
   ].join("");
   return `
@@ -1067,12 +1070,13 @@ const codeOwnerTag = {
 
 const treeGroups = [
   { title: "전체 구조", ids: ["overview"] },
-  { title: "2 전장 열기", ids: ["ArenaTerrainPainter", "ArenaRandomReflectWallBuilder"] },
-  { title: "3 막고 쏘기 · 조준과 발사", ids: ["aimPrediction", "AimLineRenderer", "IProjectileAimPredictionProvider", "WeaponBase"] },
-  { title: "4 증강으로 강해지기", ids: ["augment", "ProjectileBehaviorSO", "ProjectileShooter", "ProjectileBase"] },
-  { title: "5 전장이 반응한다", ids: ["field", "ElementFieldGrid", "ElementFieldCellData", "ElementReactionResolver", "ElementFieldEffectSystem", "ElementFieldVisualController"] },
-  { title: "6 1대1 결투 · 화살과 증강", ids: ["pvpProjectile", "NetworkProjectileFireHandler", "NetworkProjectileActor", "PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry", "ProjectileBehaviorRegistry"] },
-  { title: "6 1대1 결투 · 무기·방패·피격", ids: ["networkSpawn", "hitFeedback", "NetworkWeaponManager", "NetworkShieldSpawnSetup", "NetworkShieldActor", "NetworkShieldColliderDetector", "PvpWeaponActorIdentity", "PvpWeaponHitTarget", "PvpWeaponHealth", "PvpMatchStateController"] },
+  // 파트 1(양손 조작) 묶음은 input-v2.js가 "파트 2" 앞에 끼워 넣는다.
+  { title: "파트 2 · 증강", ids: ["augment", "ProjectileBehaviorSO", "ProjectileShooter", "ProjectileBase"] },
+  { title: "파트 3 · 랜덤 필드 생성", ids: ["ArenaTerrainPainter", "ArenaRandomReflectWallBuilder"] },
+  { title: "파트 3 · 속성 반응", ids: ["field", "ElementFieldGrid", "ElementFieldCellData", "ElementReactionResolver", "ElementFieldEffectSystem", "ElementFieldVisualController"] },
+  { title: "파트 4 · 1대1 결투 · 화살과 증강", ids: ["pvpProjectile", "NetworkProjectileFireHandler", "NetworkProjectileActor", "PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry", "ProjectileBehaviorRegistry"] },
+  { title: "파트 4 · 1대1 결투 · 무기·방패·피격", ids: ["networkSpawn", "hitFeedback", "NetworkWeaponManager", "NetworkShieldSpawnSetup", "NetworkShieldActor", "NetworkShieldColliderDetector", "PvpWeaponActorIdentity", "PvpWeaponHitTarget", "PvpWeaponHealth", "PvpMatchStateController"] },
+  { title: "그 밖의 코드 · 조준과 발사", ids: ["aimPrediction", "AimLineRenderer", "IProjectileAimPredictionProvider", "WeaponBase"] },
 ];
 
 const expandedTreeGroups = new Set();
@@ -1080,6 +1084,10 @@ let treeSearchQuery = "";
 
 let currentNodeId = "overview";
 let currentCaseId = null;
+// 보고 있는 화면: "cases"(파트 목록) | "case"(파트 글) | "systems"(부록 지도) | "code"(부록 코드).
+let currentView = "cases";
+// 부록에서 "돌아가기"로 되돌아갈 마지막 파트.
+let lastCaseId = null;
 let currentCodeFiles = [];
 let graphScale = 1;
 let graphBaseSize = { width: 760, height: 420 };
@@ -1089,6 +1097,7 @@ const els = {
   layout: document.getElementById("layout"),
   caseHub: document.getElementById("case-hub"),
   systemMap: document.getElementById("system-map"),
+  appendixBar: document.getElementById("appendix-bar"),
   caseCards: document.getElementById("case-card-list"),
   caseDetail: document.getElementById("case-detail"),
   tree: document.getElementById("tree"),
@@ -1185,10 +1194,12 @@ function renderCaseDetail(item) {
   `).join("");
 
   const heroItem = item.heroMedia ? evidence[item.heroMedia] : null;
+  // 정지 이미지는 재생 표시 없이 자르지 않고 보여 준다.
+  const heroIsStill = heroItem && !mediaOf(heroItem).video;
   const resultMedia = heroItem
-    ? `<button type="button" class="case-hero-media" data-hero-media aria-label="결과 영상 재생: ${escapeHtml(heroItem.caption)}">
+    ? `<button type="button" class="case-hero-media${heroIsStill ? " is-still" : ""}" data-hero-media aria-label="${heroIsStill ? "결과 화면 크게 보기" : "결과 영상 재생"}: ${escapeHtml(heroItem.caption)}">
         <img src="${escapeHtml(mediaOf(heroItem).poster)}" alt="">
-        <span class="play-badge" aria-hidden="true">▶ 재생</span>
+        <span class="play-badge" aria-hidden="true">${heroIsStill ? "크게 보기" : "▶ 재생"}</span>
         <span class="case-hero-caption">${escapeHtml(heroItem.caption)}</span>
       </button>`
     : "";
@@ -1257,36 +1268,83 @@ function updateAppNavigation(view) {
   });
 }
 
+// 화면 전환은 주소를 쌓아 브라우저 뒤로 가기가 직전 화면(파트)으로 돌아오게 한다.
+function writeHash(hash) {
+  if (window.location.hash === hash) return;
+  history.pushState(null, "", hash);
+}
+
+function resetScroll() {
+  window.scrollTo({ top: 0 });
+  const main = document.querySelector(".main-panel");
+  if (main) main.scrollTop = 0;
+}
+
 function setAppView(view, options = {}) {
+  if (currentCaseId) lastCaseId = currentCaseId;
   currentCaseId = null;
+  currentView = view;
   els.layout.classList.remove("case-mode");
+  els.layout.classList.toggle("map-mode", view === "systems");
   renderCaseDetail(null);
   els.caseHub.hidden = view !== "cases";
   els.systemMap.hidden = view !== "systems";
-  els.layout.hidden = view !== "code";
+  els.layout.hidden = view === "cases";
   updateAppNavigation(view);
+  renderAppendixBar();
   renderTree();
-  if (view === "systems") {
-    renderSystemMap();
-    if (options.updateHash !== false) setMapHash();
-    return;
+  if (view === "systems") renderSystemMap();
+  // 부록의 전체 코드는 항상 전체 구조에서 시작한다. 지도에서 특정 코드로 갈 때만 resetNode:false.
+  if (view === "code" && options.resetNode !== false) {
+    navStack.length = 0;
+    selectNode("overview", { pushHistory: false, preserveScroll: false, preserveCase: true });
   }
-  if (options.updateHash !== false) history.replaceState(null, "", `#${view}`);
+  if (options.updateHash !== false) writeHash(view === "systems" ? mapHash() : `#${view}`);
+  resetScroll();
 }
 
 function selectCase(id, options = {}) {
   const item = getCase(id);
   if (!item) return;
   currentCaseId = item.id;
+  lastCaseId = item.id;
+  currentView = "case";
   els.layout.classList.add("case-mode");
+  els.layout.classList.remove("map-mode");
   els.caseHub.hidden = true;
   els.layout.hidden = false;
   els.systemMap.hidden = true;
   updateAppNavigation("cases");
   renderCaseDetail(item);
+  renderAppendixBar();
   renderTree();
-  if (options.updateHash !== false) history.replaceState(null, "", `#case=${encodeURIComponent(item.id)}`);
+  if (options.updateHash !== false) writeHash(`#case=${encodeURIComponent(item.id)}`);
+  resetScroll();
   selectNode(item.nodeId, { pushHistory: false, preserveScroll: false, preserveCase: true });
+}
+
+// 부록 화면 맨 위 막대: 지금 위치와, 읽던 파트로 돌아가는 길.
+function renderAppendixBar() {
+  const labels = { systems: "전체 시스템 지도", code: "전체 코드" };
+  const label = labels[currentView];
+  els.appendixBar.hidden = !label;
+  if (!label) {
+    els.appendixBar.innerHTML = "";
+    return;
+  }
+  const other = currentView === "systems" ? "code" : "systems";
+  const back = getCase(lastCaseId);
+  els.appendixBar.innerHTML = `
+    <div class="appendix-where"><span>부록</span><strong>${label}</strong></div>
+    <div class="appendix-actions">
+      <button type="button" class="text-link-button" data-appendix-other>${labels[other]} →</button>
+      <button type="button" class="appendix-back" data-appendix-back>${back ? `← ${escapeHtml(casePartLabel(back))}` : "← 내가 맡은 파트"}</button>
+    </div>`;
+  els.appendixBar.querySelector("[data-appendix-other]").addEventListener("click", () => setAppView(other));
+  els.appendixBar.querySelector("[data-appendix-back]").addEventListener("click", () => {
+    if (back) selectCase(back.id);
+    else setAppView("cases");
+  });
 }
 
 function renderTree() {
@@ -1300,7 +1358,7 @@ function renderTree() {
     heading.textContent = text;
     els.tree.appendChild(heading);
   };
-  const addItem = (text, onClick, active) => {
+  const addItem = (text, onClick, active, counts = true) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "tree-item";
@@ -1311,7 +1369,7 @@ function renderTree() {
     }
     button.addEventListener("click", onClick);
     els.tree.appendChild(button);
-    visibleItemCount += 1;
+    if (counts) visibleItemCount += 1;
   };
 
   // 위: 내가 맡은 파트(게임 흐름 순서). 아래: 부록. 전체 코드 트리는 부록 화면에서만 펼친다.
@@ -1320,14 +1378,14 @@ function renderTree() {
     .filter((item) => !query || `${item.step} ${item.title}`.toLocaleLowerCase("ko-KR").includes(query))
     .forEach((item) => addItem(casePartLabel(item), () => selectCase(item.id), item.id === currentCaseId));
 
-  const inAppendix = !currentCaseId;
-  addHeading(inAppendix ? "부록 · 전체 코드" : "부록");
-  if (!inAppendix) {
-    addItem("전체 시스템 지도", () => setAppView("systems"), false);
-    addItem("전체 코드", () => setAppView("code"), false);
+  addHeading("부록");
+  addItem("전체 시스템 지도", () => setAppView("systems"), currentView === "systems", false);
+  if (currentView !== "code") {
+    addItem("전체 코드", () => setAppView("code"), false, false);
     finishTree();
     return;
   }
+  addHeading("부록 · 전체 코드");
 
   treeGroups.forEach((group) => {
     const groupMatches = group.title.toLocaleLowerCase("ko-KR").includes(query);
@@ -1396,12 +1454,16 @@ async function selectNode(id, options = {}) {
   if (!node) return;
   if (!options.preserveCase) {
     const leavingCase = Boolean(currentCaseId);
+    if (leavingCase) lastCaseId = currentCaseId;
     currentCaseId = null;
     els.layout.classList.remove("case-mode");
     renderCaseDetail(null);
     if (leavingCase) {
+      currentView = "code";
       updateAppNavigation("code");
+      renderAppendixBar();
       renderTree();
+      writeHash("#code");
     }
   }
   const scrollState = captureScrollState();
@@ -1946,5 +2008,5 @@ renderCaseCards();
 renderTree();
 if (window.location.hash.startsWith("#case=")) openInitialView();
 else selectNode("overview", { pushHistory: false, preserveScroll: false, preserveCase: true }).then(openInitialView);
-window.addEventListener("hashchange", openInitialView);
+window.addEventListener("popstate", openInitialView);
 window.addEventListener("codemap-input-v2-ready", openInitialView);

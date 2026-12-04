@@ -443,12 +443,12 @@ Object.assign(nodes, {
 
 window.dispatchEvent(new Event("codemap-input-v2-ready"));
 
-// 입력 묶음은 6축의 "3 막고 쏘기" 자리(조준과 발사 앞)에 끼워 넣는다.
+// 입력 묶음은 파트 1이므로 "파트 2" 묶음 앞에 끼워 넣는다.
 treeGroups.splice(
-  Math.max(0, treeGroups.findIndex((group) => group.title.startsWith("3 막고 쏘기"))),
+  Math.max(0, treeGroups.findIndex((group) => group.title.startsWith("파트 2"))),
   0,
-  { title: "3 막고 쏘기 · 양손 입력 V2", ids: ["inputV2", "inputV1VsV2", "UnityPointerInputDriver", "PointerMovementThresholdFilter", "PointerMoveCoalescingSink", "CombatPointerRouter", "PointerGestureTracker", "AttackGestureInterpreter", "DefenseGestureInterpreter", "WeaponAttackInputAdapter", "ShieldDefenseInputAdapter", "InputSystemV2RuntimeBehaviour"] },
-  { title: "3 막고 쏘기 · 입력 성능 검증", ids: ["inputBenchmark", "LegacyInputProvider", "LegacyGestureAnalyzer", "BenchmarkPointerSequencePlayer", "V1BenchmarkInputAdapter", "V2BenchmarkInputAdapter", "InputProfilerRecorderSession", "InputComparisonBatchStatistics", "InputComparisonBuildRunner"] },
+  { title: "파트 1 · 양손 조작 · 입력 V2", ids: ["inputV2", "inputV1VsV2", "UnityPointerInputDriver", "PointerMovementThresholdFilter", "PointerMoveCoalescingSink", "CombatPointerRouter", "PointerGestureTracker", "AttackGestureInterpreter", "DefenseGestureInterpreter", "WeaponAttackInputAdapter", "ShieldDefenseInputAdapter", "InputSystemV2RuntimeBehaviour"] },
+  { title: "파트 1 · 양손 조작 · 입력 성능 검증", ids: ["inputBenchmark", "LegacyInputProvider", "LegacyGestureAnalyzer", "BenchmarkPointerSequencePlayer", "V1BenchmarkInputAdapter", "V2BenchmarkInputAdapter", "InputProfilerRecorderSession", "InputComparisonBatchStatistics", "InputComparisonBuildRunner"] },
 );
 
 renderTree();
