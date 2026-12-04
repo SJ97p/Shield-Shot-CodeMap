@@ -1020,3 +1020,27 @@ button.map-axis:hover { border-color: var(--accent); }
 }
 
 .tree-section-title:first-child { margin-top: 0; }
+
+/* 부록(전체 시스템 지도·전체 코드)도 Explorer가 있는 같은 틀 안에서 연다. */
+.appendix-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 28px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.appendix-bar[hidden] { display: none; }
+.appendix-where { display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: 14px; }
+.appendix-where strong { color: var(--text); font-size: 17px; }
+.appendix-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.appendix-back { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.appendix-back:hover { border-color: var(--accent); }
+.layout .system-map { width: auto; margin: 0; padding: 28px 28px 48px; }
+.layout.map-mode { grid-template-columns: 280px minmax(0, 1fr); }
+.layout.map-mode .graph-head, .layout.map-mode #graph-wrap, .layout.map-mode #member-section, .layout.map-mode #benchmark-report,
+.layout.map-mode #detail-grid, .layout.map-mode #evidence-section, .layout.map-mode #script-section,
+.layout.map-mode .code-resizer, .layout.map-mode .code-panel { display: none !important; }
+@media (max-width: 1280px) { .layout.map-mode { grid-template-columns: 250px minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .layout.map-mode { display: block; }
+  .appendix-bar { padding: 10px 14px; }
+  .layout .system-map { padding: 20px 14px 36px; }
+}
+
+/* 세로 정지 화면(결과 이미지)은 잘리지 않게 전체를 보여 준다. */
+.case-hero-media.is-still img { height: 440px; object-fit: contain; background: #1b1b1b; }
+@media (max-width: 860px) { .case-hero-media.is-still img { height: 360px; } }
