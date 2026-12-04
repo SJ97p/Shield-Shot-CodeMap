@@ -760,12 +760,16 @@ const cases = [
     number: "03",
     step: "필드 반응",
     heroMedia: "waterIce",
-    title: "Grid Cell 기반 속성 전장",
+    title: "같은 라운드, 다른 전장 — 랜덤 필드와 속성 반응",
     nodeId: "field",
-    card: "타일 Collider 대신 좌표와 상태 데이터를 기준으로 속성 필드와 지형 반응을 처리한 사례",
-    situation: "불·바람·얼음 화살과 풀·사막·물 지형이 만나면 전장에 남은 상태를 계속 읽어야 했습니다. 처음에는 타일마다 Collider를 두는 방식을 검토했지만, 많은 Cell이 화살과 계속 충돌을 확인하면 모바일에서 처리 부담과 규칙 디버깅 범위가 함께 커질 수 있다고 봤습니다.",
-    alternatives: "Cell별 GameObject·Collider 판정 / 월드 좌표를 Cell Index로 바꿔 데이터에서 판정",
-    decision: "화살·몬스터·벽의 물리 Collider는 유지하되, 속성 필드와 지형 반응만 ElementFieldCellData[,]를 기준으로 분리했습니다. 화살 위치는 WorldToCell로 변환하고 Paint·PaintCircle로 데이터를 갱신합니다.",
+    card: "판마다 새로 생성되는 지형 위에서 불·바람·얼음 화살이 지형과 반응하도록, 전장을 칸 단위 데이터로 관리한 사례",
+    intent: "같은 라운드를 다시 해도 다른 플레이 경험이 되게 하는 것이 전체 기획의 중심이었습니다. 플레이어가 전장에 들어오자마자 지형을 보고 '여기서 이렇게 쓰면 유리하겠다'는 전략을 떠올리게 하고 싶었습니다.",
+    design: "지형·물웅덩이·반사벽을 판마다 새로 생성하고(몬스터 랜덤 스폰은 팀원 담당), 화살 속성이 지형과 반응하게 했습니다. 불은 풀에서 더 넓게 번지고, 바람과 사막이 만나면 열풍 화염 지대가 생기며, 얼음은 물웅덩이를 얼려 몬스터를 느리게 합니다. 바람 화살이 지나간 자리에는 바람 칸이 남고, 다음 화살이 그 칸을 지나면 빨라집니다. 어떤 증강을 골랐고 어디를 쏘느냐에 따라 전장이 바뀝니다.",
+    build: "전장을 칸 단위 데이터로 나눠 칸마다 지형과 속성 상태를 남기고, 속성끼리 만났을 때의 반응은 별도 규칙(Resolver)으로 분리했습니다. 화살 위치를 칸 좌표로 바꿔 상태를 칠하고, 반응 결과를 효과·상태이상·연출이 읽고, 바뀐 칸은 다시 다음 화살의 행동을 바꿉니다.",
+    problems: [
+      { problem: "처음에는 칸마다 오브젝트와 충돌체를 두는 방식을 검토했습니다. 많은 칸이 화살과 계속 충돌을 확인하면 모바일에서 부담이 커지고 반응 규칙을 디버깅할 범위도 넓어지며, 피벗 기준 판정 때문에 모서리·경계에서 어긋남도 생겼습니다.", solution: "화살·몬스터·벽의 물리 충돌은 그대로 두고, 속성 필드와 지형 반응만 칸 데이터 기준으로 판정하게 나눴습니다." },
+      { problem: "얼음 화살이 닿은 물웅덩이를 어디까지 얼릴지 기준이 필요했습니다.", solution: "반경으로 자르지 않고 이어진 물 칸만 탐색(BFS)해, 연결된 웅덩이가 한 번에 얼어붙게 했습니다." },
+    ],
     structure: ["투사체 궤적", "WorldToCell", "ElementFieldCellData[,] 갱신", "속성·지형 반응", "몬스터 효과·VFX"],
     implementation: "ElementFieldGrid가 Cell 배열과 월드 좌표 변환을 맡고, ElementReactionResolver가 화살 속성·지형 속성 조합을 해석합니다. 얼음과 물의 연결 영역은 Queue와 방문 집합으로 탐색했습니다.",
     evidence: "불+풀, 바람+사막, 얼음+물 반응을 실제 전투 GIF로 확인했습니다. 얼음과 물은 반경 판정 대신 연결된 물 Cell만 Queue와 방문 집합으로 탐색하는 BFS Flood Fill로 동결 영역을 결정했습니다.",
@@ -776,12 +780,16 @@ const cases = [
     number: "01",
     step: "양손 조작",
     heroStat: { value: "76.36% · 65.83%", label: "입력 처리 구간 누적 비용 감소 (Windows · Galaxy S23+)", note: "같은 드래그 입력을 V1·V2에 10회씩 주입해 측정" },
-    title: "양손 조작을 위한 Input V1 → V2",
+    title: "손이 엇갈려도 흔들리지 않는 양손 조작",
     nodeId: "inputV2",
-    card: "터치 시작 위치로 공격·방어를 나누고, 원시 입력을 제스처 이전에 관리하도록 다시 구성한 사례",
-    situation: "왼손 방패와 오른손 무기를 동시에 다루는 게임에서 원시 터치를 곧바로 제스처와 무기에 전달하면, 손떨림처럼 의미 없는 움직임까지 후속 로직으로 흘러갈 수 있었습니다. V1은 수집·제스처·게임플레이 전달 주기가 프레임 흐름에 묶여 있어, 어느 단계에서 입력을 보정할지 분명하지 않았습니다.",
-    alternatives: "기존 V1 흐름 안에서 개별 조건 보완 / 입력 수집부터 무기·방패 연결까지 책임을 다시 분리",
-    decision: "V1은 비교 기준으로 남기고 V2를 별도 파이프라인으로 만들었습니다. Source → Filter → Router → Gesture/Interpreter → Adapter로 나눠, 작은 이동은 입력 경계에서 걸러내고 시작 위치로 정한 공격·방어 역할을 포인터 종료까지 유지했습니다.",
+    card: "터치를 시작한 위치로 방패·공격 역할을 고정하고, 손떨림은 입력 단계에서 걸러낸 Input V1 → V2",
+    intent: "왼손으로 방패를 들어 막고 오른손으로 조준해 쏘는, 콜로세움 결투사 같은 긴장감이 이 게임의 출발점입니다. 플레이어가 세운 전략대로 정확히 막고 쏠 수 있어야 했습니다.",
+    design: "화면을 반으로 나눠 입력을 받으면 손가락이 경계를 넘거나 엇갈릴 때 방패와 공격이 뒤바뀝니다. 기획 단계에서 이를 예상하고, '역할은 터치를 시작한 위치로 정하고 손을 뗄 때까지 유지한다'를 처음부터 규칙으로 정했습니다. 또 의도한 만큼만 움직이도록, 손떨림 같은 작은 흔들림은 조준과 방패에 전달하지 않기로 했습니다.",
+    build: "입력을 수집 → 걸러내기 → 역할 배정 → 해석 → 무기·방패 연결 단계로 나눴습니다. 작은 흔들림은 걸러내기 단계에서, 역할 유지는 역할 배정 단계에서 한 번만 판단하므로 무기와 방패는 정리된 입력만 받습니다.",
+    problems: [
+      { problem: "V1은 원시 터치를 곧바로 제스처와 무기에 전달해, 손떨림 같은 의미 없는 움직임까지 조준과 방패로 흘러갔습니다. 수집·제스처·전달 주기가 프레임 흐름에 묶여 있어 어느 단계에서 보정할지도 분명하지 않았습니다.", solution: "V1 안에서 조건을 덧대는 대신, 마감 전에 V1을 비교 기준으로 남기고 V2 파이프라인을 따로 만들었습니다. 작은 이동은 입력 경계에서 먼저 걸러냅니다." },
+      { problem: "구조를 바꾼 V2가 실제로 나은지 판단할 기준이 필요했습니다.", solution: "같은 드래그 입력 12,010개 샘플을 V1·V2에 10회씩 주입해 입력 처리 구간 비용을 비교했습니다." },
+    ],
     structure: ["Unity Pointer", "Movement Filter", "Combat Router", "Attack·Defense Interpreter", "Weapon·Shield Adapter"],
     implementation: "PointerMovementThresholdFilter가 작은 이동을 먼저 제외하고, CombatPointerRouter가 시작 위치로 정한 채널을 유지합니다. 무기와 방패는 각 Interpreter·Adapter를 통해 입력을 소비합니다.",
     evidence: "동일한 10초 선형 드래그 12,010개 샘플을 V1과 V2에 각각 10회 주입했습니다. Input Marker 누적 비용은 Windows Development Build에서 76.36%, Galaxy S23+에서 65.83% 감소했습니다. 전체 FPS 개선 수치가 아니라 입력 파이프라인만 측정한 결과입니다.",
@@ -792,12 +800,16 @@ const cases = [
     number: "02",
     step: "발사·증강",
     heroMedia: "augment",
-    title: "증강 조합과 투사체 행동 주입",
+    title: "고를 때마다 다른 무기가 되는 증강",
     nodeId: "augment",
-    card: "분열·반사·관통·속성 효과를 투사체 내부 조건문이 아니라 실행 시점별 Behavior로 조립한 사례",
-    situation: "웨이브마다 증강을 선택해 전투 방식이 바뀌는 게임이므로, 기본 화살에 효과가 계속 추가됩니다. 모든 조합을 ProjectileBase 내부 조건문으로 처리하면 기능 하나를 늘릴 때 기존 경우를 함께 수정해야 한다고 판단했습니다.",
-    alternatives: "ProjectileBase 내부 조건문 누적 / 이동·충돌·피격 시점별 Behavior 주입",
-    decision: "IMovementBehavior, ICollisionBehavior, IHitBehavior를 분리하고, ProjectileBehaviorSO가 발사 시점에 런타임 투사체로 효과를 주입하게 했습니다. 투사체는 피해만 전달하고, 대상의 처리 방식은 대상 시스템이 결정하도록 책임을 나눴습니다.",
+    card: "난반사·분열·번개·불·얼음·독·바람 효과를 화살 밖의 행동 단위로 조립해, 효과끼리 겹쳐 새로운 화살이 되게 만든 증강 구조",
+    intent: "같은 웨이브를 다시 막는 느낌을 피하고 싶었습니다. 웨이브마다 증강을 고를 때 '이번엔 이 효과로 넘길 수 있겠다'는 기대가 생기게 하는 것이 목표였습니다.",
+    design: "증강이 수치만 올리지 않고 화살의 행동 자체를 바꾸게 했습니다(직접 만든 효과 7종: 난반사·분열·번개·불·얼음·독·바람). 규칙은 두 가지입니다. 난반사는 예측할 수 없게 튀어야 재미있으므로 다른 효과와 겹쳐도 사라지면 안 되고, 성장은 체감되되 초반부터 과하게 강해지면 안 됩니다.",
+    build: "효과를 화살 안의 조건문으로 넣지 않고, 이동·충돌·피격 시점에 붙는 행동 단위로 만들어 발사할 때 조립했습니다. 그래서 효과끼리 조합되고, 팀원도 같은 방식으로 효과를 더할 수 있었습니다(보정·연출 포함 15종). 화살 본체는 이 조립 구조를 정비할 때만 고쳤습니다.",
+    problems: [
+      { problem: "분열과 난반사를 겹치면 어느 쪽이 먼저 적용되느냐에 따라 궤적이 달라졌고, 순서에 따라 난반사가 무시될 수 있었습니다.", solution: "난반사가 살아 있도록 효과마다 실행 순서(Priority)를 정했습니다." },
+      { problem: "갈라진 자식 화살이 다시 갈라져 화살 수가 계속 늘어날 수 있었습니다.", solution: "초반부터 오버밸런스가 된다고 판단해, 자식 화살에는 분열 효과가 이어지지 않도록 상속에서 제외했습니다." },
+    ],
     structure: ["증강·무기 선택", "ProjectileBehaviorSO", "ProjectileBase에 Behavior 주입", "이동·충돌·피격 시점 실행", "대상 효과·VFX"],
     implementation: "ProjectileBase는 Behavior 목록을 시점별로 실행하고, BehaviorSO가 이동·충돌·피격 구현체를 제공합니다. 자식 투사체에는 제외할 Collision Behavior 타입을 전달해 상속 범위를 제한했습니다.",
     evidence: "분열과 난반사는 실행 순서와 자식 화살 상속 여부에 따라 결과가 달랐습니다. 당시에는 Priority 정렬과 제외할 Collision Behavior 타입을 사용해 무한 분열을 막고, 실제 증강 적용 전투 GIF로 결과를 확인했습니다.",
@@ -808,12 +820,16 @@ const cases = [
     number: "04",
     step: "1대1 PvP",
     heroMedia: "pvpFeedback",
-    title: "Photon Fusion 1대1 전투 연동",
+    title: "상대 화살은 막고 내 화살은 맞히는 1대1 결투",
     nodeId: "pvpProjectile",
-    card: "선택한 무기·속성·증강을 네트워크 투사체로 복구하고, 피격·VFX·팝업까지 같은 사건으로 보이게 한 사례",
-    situation: "1대1 PvP에서 로컬 전투의 무기·속성·증강·데미지를 Photon Fusion 환경에 연결해야 했습니다. 호스트와 클라이언트에 따라 스폰 위치, 카메라 방향, VFX 회전이 달라져 보정 기준이 필요했습니다. 협동 레이드 등은 별도의 확장 방향으로 남겼습니다.",
-    alternatives: "로컬 ScriptableObject 참조를 네트워크 흐름에 직접 의존 / 발사 시 필요한 데이터를 Payload로 직렬화하고 런타임 Behavior로 복구",
-    decision: "NetworkProjectileFireHandler가 BehaviorCode·Level·속성 정보를 Payload로 만들고, ProjectileBehaviorRegistry가 네트워크 투사체에서 runtime Behavior로 복구하도록 구성했습니다. Network Object 생성, hit, VFX·damage popup을 분리된 RPC 흐름으로 연결했습니다.",
+    card: "선택한 무기·속성·증강을 네트워크 화살로 되살리고, 피격·연출까지 두 화면에 같은 사건으로 보이게 한 Photon Fusion 연동",
+    intent: "왼손 방어·오른손 사격은 콜로세움 결투사 같은 조작입니다. 1대1에서는 증강과 무기 속성에 따라 상대를 다르게 공략하고, 상대 화살은 막고 내 화살은 맞히는 짜릿함을 주고 싶었습니다.",
+    design: "공략이 다양하려면 PvP에서도 증강이 수치가 아니라 화살 행동으로 살아 있어야 했습니다. 맞힌 순간의 피격 연출과 피해 숫자도 두 화면에서 같은 사건으로 보여야 하고, 두 플레이어는 같은 전장에서 싸워야 했습니다.",
+    build: "발사할 때 무기·속성과 증강 코드·레벨만 묶어 보내고, 받는 쪽에서 증강 구조의 행동 단위로 효과를 다시 붙였습니다. 화살 생성·피격·연출은 서로 다른 네트워크 메시지로 나눴고, 전장은 같은 시드로 두 화면에 같게 만들었습니다. 그 앞 단계인 1대1 매칭도 직접 만들어, 빠른 매칭으로 두 명이 모이면 각자의 진영을 정해 대전으로 넘깁니다.",
+    problems: [
+      { problem: "혼자 할 때 쓰던 무기·증강 데이터(ScriptableObject)는 내 화면에만 있어서, 그대로 쓰면 상대 화면의 화살에서 증강·피해·연출이 빠질 수 있었습니다.", solution: "발사에 필요한 정보만 Payload로 묶어 보내고, Registry가 증강 코드로 효과를 복구하게 했습니다." },
+      { problem: "화살이 상대를 통과하는데 피격이 일어나지 않았습니다. 피해 로직이 아니라 플레이어 피격 범위의 위치 덮어쓰기와 자식 충돌체의 레이어 오염이 원인이었습니다.", solution: "플레이어 피격 범위만 정규화하고 그 충돌체만 피격 대상 레이어로 두어, 피해가 체력·피해 숫자 표시로 이어지게 했습니다." },
+    ],
     structure: ["발사 입력", "Fire Handler", "Augment Payload", "Runner.Spawn", "Network Projectile", "Hit·VFX·Popup RPC"],
     implementation: "NetworkProjectileFireHandler가 선택 데이터를 Payload로 직렬화하고, NetworkProjectileActor가 스폰 뒤 Registry를 통해 Behavior를 복구합니다. 피격 정보와 시각 피드백은 각 RPC 처리 경계에서 분리했습니다.",
     evidence: "두 클라이언트에서 무기·방패가 생성되는 장면과 피격 VFX·damage popup 동기화 GIF를 확인했습니다. Wind·Ice 시각 효과 전체 동기화는 기반만 마련했고 최종 검증이 남았습니다.",
@@ -822,6 +838,219 @@ const cases = [
 ];
 // 사례는 플레이 흐름 순서(조작 → 발사·증강 → 필드 반응 → PvP)로 보여 준다.
 cases.sort((a, b) => a.number.localeCompare(b.number));
+
+// 전체 시스템 보기: 플레이 순서 6축 → 하위 노드 → 상세 → 기존 시스템·클래스·코드 노드.
+// 원본은 개인 기준 그래프(Shield-SystemGraph)이며, 담당 칸은 구현 기준이다(기획은 전부 본인).
+const systemMap = {
+  des: {
+    1: "같은 라운드, 다른 전투",
+    2: "결투사 같은 양손 조작",
+    3: "고를 때마다 다른 무기가 되는 증강",
+    4: "상대 화살은 막고 내 화살은 맞히는 결투",
+    5: "뽑은 무기가 전투 방식을 바꾼다",
+  },
+  axes: [
+    { id: "obtain", title: "무기 얻기", des: [5], nodes: ["login", "gacha", "inventory", "shop"] },
+    { id: "arena", title: "전장 열기", des: [1], nodes: ["fieldGen", "monster"] },
+    { id: "combat", title: "막고 쏘기", des: [2], nodes: ["input", "weapon", "juice"] },
+    { id: "augment", title: "증강으로 강해지기", des: [3], nodes: ["augmentUi", "augmentCore", "arrowFx", "otherFx"] },
+    { id: "reaction", title: "전장이 반응한다", des: [1, 5], nodes: ["fieldReaction", "status", "fieldVfx"] },
+    { id: "duel", title: "1대1 결투", des: [4], nodes: ["match", "pvp"] },
+  ],
+  base: { id: "base", title: "기반", des: [], nodes: ["sceneFlow", "settings"] },
+  feedback: { from: "reaction", to: "augment", label: "바람 칸이 다음 화살을 가속" },
+  nodes: {
+    login: { title: "로그인·서버 저장", owner: "team", by: "이찬수", does: "GPGS 로그인과 뒤끝 서버 데이터 저장·로드", code: "Backend/, DataManagement/Login/" },
+    gacha: { title: "무기·방패 뽑기", owner: "team", by: "이찬수", does: "뒤끝 서버 함수가 확률을 정하고, 속성·스킬이 붙은 무기·방패를 만든다", code: "DataManagement/GachaSystem/" },
+    inventory: { title: "인벤토리·장착", owner: "team", by: "이찬수", does: "장착한 무기의 속성·스킬이 인게임 전투로 넘어간다", code: "DataManagement/InventorySystem/" },
+    shop: { title: "상점·광고", owner: "team", by: "김현준", does: "상점 화면·상품, 광고 버튼", code: "DataManagement/ShopSystem/, Ads/" },
+    fieldGen: { title: "랜덤 필드 생성", owner: "mine", by: "본인", does: "테마·시드로 지형·물웅덩이·반사벽을 판마다 새로 만든다", code: "GameplayCore/Field/ArenaTerrainPainter.cs", codeNode: "ArenaTerrainPainter", caseId: "grid-cell" },
+    monster: { title: "몬스터·웨이브", owner: "team", by: "최현호", does: "행동 트리 AI·특성·보스, 웨이브·스폰·난이도·스테이지", code: "GameplayCore/Monster/" },
+    input: { title: "양손 입력 V1 → V2", owner: "mine", by: "본인", does: "터치를 시작한 위치로 방패·공격 역할을 고정하고, 손떨림은 입력 단계에서 거른다", code: "InputSystemV2/", codeNode: "inputV2", caseId: "input-v1-v2" },
+    weapon: { title: "무기·방패·차징", owner: "team", by: "엄기태", does: "활·라이플 차징과 방패. 장착 무기의 속성을 증강 구조의 행동으로 화살에 붙인다", code: "GameplayCore/Weapon/", codeNode: "WeaponBase" },
+    juice: { title: "타격감 연출", owner: "team", by: "엄기태", does: "히트스톱, 카메라 흔들림, 데미지 숫자, 이펙트 에셋", code: "GameplayCore/Weapon/Render/" },
+    augmentUi: { title: "증강 선택 UI", owner: "both", by: "카드 3장·선택 연출 본인 / 리롤·닫기 엄기태 / 바인딩 임기현", does: "웨이브마다 증강 카드 3장을 보여 주고 고르게 한다", code: "GameplayCore/Augment/AugmentPopupUI.cs" },
+    augmentCore: { title: "증강·투사체 행동 구조", owner: "mine", by: "본인", does: "효과를 화살 안 조건문이 아니라 이동·충돌·피격 행동 단위로 조립한다", code: "GameplayCore/Augment/, Weapon/Projectile/", codeNode: "augment", caseId: "projectile-augment" },
+    arrowFx: { title: "화살 효과 7종", owner: "mine", by: "본인", does: "난반사·분열·번개·불·얼음·독·바람", code: "Weapon/Modifier/Behavior/", codeNode: "ProjectileBehaviorSO", caseId: "projectile-augment" },
+    otherFx: { title: "그 밖의 효과·무기 스킬", owner: "team", by: "팀원", does: "폭발·연사 등 같은 구조로 더한 효과와 무기 액티브 스킬", code: "Weapon/Projectile/SOScripts/" },
+    fieldReaction: { title: "속성 필드 반응", owner: "mine", by: "본인", does: "칸 데이터로 속성끼리 반응하고, 바람 칸을 지나는 화살은 빨라진다", code: "GameplayCore/Field/ElementFieldGrid.cs", codeNode: "field", caseId: "grid-cell" },
+    status: { title: "상태이상", owner: "mine", by: "본인", does: "독 지속 피해·스턴·슬로우의 부여·갱신·만료", code: "GameplayCore/Monster/Status/StatusEffectController.cs" },
+    fieldVfx: { title: "상태·필드 VFX 연결", owner: "mine", by: "본인", does: "상태 유지 이펙트와 칸 속성 표현", code: "GameplayCore/Field/ElementFieldVisualController.cs", codeNode: "ElementFieldVisualController" },
+    match: { title: "1대1 매칭", owner: "mine", by: "본인", does: "빠른 매칭으로 두 명이 모이면 진영을 정해 대전으로 넘긴다", code: "Network/NetworkMatchManager.cs, Network/Match/", caseId: "fusion-pvp" },
+    pvp: { title: "네트워크 전투", owner: "mine", by: "본인", does: "증강 payload 복구, 무기·방패 스폰, 시점 보정, 매치 상태", code: "Network/PvP/", codeNode: "pvpProjectile", caseId: "fusion-pvp" },
+    sceneFlow: { title: "씬 전환 구조", owner: "both", by: "뼈대 본인 / 서버 연동·로딩 화면 김현준", does: "씬 생명주기, 씬 사이 데이터 전달, 씬별 컨트롤러", code: "Core/SceneFlow/" },
+    settings: { title: "설정·사운드", owner: "mine", by: "본인 (UI 효과음 연결 엄기태)", does: "화면 분할 방식 저장, 채널별 볼륨", code: "Core/Settings/, Audio/" },
+  },
+  // 내가 맡은 부분 보기에서 그리는 연결(코드로 확인한 것만).
+  chain: [
+    ["input", "augmentCore", "팀원 무기 시스템을 거쳐"],
+    ["augmentUi", "augmentCore", ""],
+    ["augmentCore", "arrowFx", ""],
+    ["fieldGen", "fieldReaction", "지형을 칸에 기록"],
+    ["arrowFx", "fieldReaction", "화살이 칸을 칠함"],
+    ["fieldReaction", "arrowFx", "바람 칸이 다음 화살을 가속"],
+    ["fieldReaction", "status", ""],
+    ["arrowFx", "status", "독"],
+    ["status", "fieldVfx", ""],
+    ["match", "pvp", ""],
+    ["augmentCore", "pvp", "증강 코드·레벨 payload"],
+  ],
+};
+
+const ownerLabel = { mine: "직접 구현", both: "뼈대 직접 + 팀원", team: "팀원 구현" };
+const mapState = { mode: "all", axis: null, node: null };
+
+function mapAxisById(id) {
+  if (id === systemMap.base.id) return systemMap.base;
+  return systemMap.axes.find((axis) => axis.id === id) || null;
+}
+
+function mapDesText(list) {
+  return list.map((n) => `DES-0${n} ${systemMap.des[n]}`).join(" · ");
+}
+
+function setMapHash() {
+  const parts = [mapState.axis, mapState.node].filter(Boolean);
+  const hash = mapState.mode === "mine" ? "#map=mine" : parts.length ? `#map=${parts.join("/")}` : "#systems";
+  history.replaceState(null, "", hash);
+}
+
+function renderSystemMap() {
+  const root = els.systemMap;
+  const { mode } = mapState;
+  const axis = mapAxisById(mapState.axis);
+  const node = mapState.node ? systemMap.nodes[mapState.node] : null;
+  const crumbs = [`<button type="button" data-map-go="">Shield&Shot</button>`];
+  if (mode === "all" && axis) crumbs.push(node ? `<button type="button" data-map-go="${axis.id}">${escapeHtml(axis.title)}</button>` : `<span>${escapeHtml(axis.title)}</span>`);
+  if (mode === "all" && node) crumbs.push(`<span>${escapeHtml(node.title)}</span>`);
+
+  let body = "";
+  if (mode === "mine") body = renderMapMine();
+  else if (node) body = renderMapNode(node);
+  else if (axis) body = renderMapAxis(axis);
+  else body = renderMapTop();
+
+  root.innerHTML = `
+    <div class="map-head">
+      <div>
+        <p class="eyebrow">System Map</p>
+        <h2>한 판의 순서로 본 전체 구조</h2>
+        <p class="map-lead">축을 누르면 하위 구조가, 노드를 누르면 담당과 코드가 열립니다. 기획은 전부 본인이 했고, 색은 구현 담당입니다.</p>
+      </div>
+      <div class="map-modes" role="group" aria-label="보기 선택">
+        <button type="button" data-map-mode="all" class="${mode === "all" ? "is-active" : ""}">전체 구조</button>
+        <button type="button" data-map-mode="mine" class="${mode === "mine" ? "is-active" : ""}">내가 맡은 부분</button>
+      </div>
+    </div>
+    ${mode === "all" ? `<nav class="map-crumb" aria-label="위치">${crumbs.join('<span aria-hidden="true">›</span>')}</nav>` : ""}
+    ${body}
+    <div class="map-legend">
+      <span><i class="is-mine"></i>직접 구현</span>
+      <span><i class="is-both"></i>뼈대 직접 + 팀원</span>
+      <span><i class="is-team"></i>팀원 구현</span>
+    </div>`;
+
+  root.querySelectorAll("[data-map-mode]").forEach((button) => button.addEventListener("click", () => {
+    mapState.mode = button.dataset.mapMode;
+    mapState.axis = null;
+    mapState.node = null;
+    setMapHash();
+    renderSystemMap();
+  }));
+  root.querySelectorAll("[data-map-go]").forEach((button) => button.addEventListener("click", () => {
+    mapState.mode = "all";
+    mapState.axis = button.dataset.mapGo || null;
+    mapState.node = null;
+    setMapHash();
+    renderSystemMap();
+  }));
+  root.querySelectorAll("[data-map-node]").forEach((button) => button.addEventListener("click", () => {
+    const [axisId, nodeId] = button.dataset.mapNode.split("/");
+    mapState.mode = "all";
+    mapState.axis = axisId;
+    mapState.node = nodeId;
+    setMapHash();
+    renderSystemMap();
+  }));
+  root.querySelectorAll("[data-map-code]").forEach((button) => button.addEventListener("click", () => {
+    setAppView("code", { resetNode: false });
+    selectNode(button.dataset.mapCode, { preserveScroll: false });
+  }));
+  root.querySelectorAll("[data-map-case]").forEach((button) => button.addEventListener("click", () => selectCase(button.dataset.mapCase)));
+}
+
+function mapAxisCard(axis, index, onlyMine) {
+  const ids = axis.nodes.filter((id) => !onlyMine || systemMap.nodes[id].owner !== "team");
+  const mineCount = axis.nodes.filter((id) => systemMap.nodes[id].owner !== "team").length;
+  const inner = onlyMine && !ids.length
+    ? `<p>기획만 맡고 구현은 팀원이 했습니다.</p>`
+    : onlyMine
+    ? `<ul>${ids.map((id) => `<li><button type="button" class="map-chip is-${systemMap.nodes[id].owner}" data-map-node="${axis.id}/${id}">${escapeHtml(systemMap.nodes[id].title)}</button></li>`).join("")}</ul>`
+    : `<p>${escapeHtml(systemMap.des[axis.des[0]])}</p><small>하위 ${axis.nodes.length}개 · 직접 ${mineCount}개</small>`;
+  const tag = onlyMine ? "div" : "button";
+  const attrs = onlyMine ? "" : ` type="button" data-map-go="${axis.id}"`;
+  return `<${tag} class="map-axis"${attrs}>
+      <span class="map-axis-no">${index + 1} · DES ${axis.des.map((n) => `0${n}`).join("·")}</span>
+      <h3>${escapeHtml(axis.title)}</h3>
+      ${inner}
+    </${tag}>`;
+}
+
+function renderMapTop() {
+  const base = systemMap.base;
+  return `
+    <div class="map-axes">${systemMap.axes.map((axis, i) => mapAxisCard(axis, i, false)).join("")}</div>
+    <p class="map-feedback">↺ 5 전장이 반응한다 → 4 증강으로 강해지기 · ${escapeHtml(systemMap.feedback.label)}</p>
+    <div class="map-base">
+      <span>${escapeHtml(base.title)}</span>
+      ${base.nodes.map((id) => `<button type="button" class="map-chip is-${systemMap.nodes[id].owner}" data-map-node="${base.id}/${id}">${escapeHtml(systemMap.nodes[id].title)}</button>`).join("")}
+    </div>`;
+}
+
+function renderMapAxis(axis) {
+  const desLine = axis.des.length ? `<p class="map-des">${escapeHtml(mapDesText(axis.des))}</p>` : `<p class="map-des">모든 축을 받치는 뼈대</p>`;
+  return `${desLine}
+    <div class="map-nodes">${axis.nodes.map((id) => {
+      const n = systemMap.nodes[id];
+      return `<button type="button" class="map-node is-${n.owner}" data-map-node="${axis.id}/${id}">
+          <h3>${escapeHtml(n.title)}</h3>
+          <p>${escapeHtml(n.does)}</p>
+          <small>${ownerLabel[n.owner]}</small>
+        </button>`;
+    }).join("")}</div>`;
+}
+
+function renderMapNode(n) {
+  const axis = mapAxisById(mapState.axis);
+  const actions = [
+    n.caseId ? `<button type="button" class="case-cta" data-map-case="${n.caseId}">사례 읽기 · 의도부터 해결까지</button>` : "",
+    n.codeNode && nodes[n.codeNode] ? `<button type="button" class="case-open" data-map-code="${n.codeNode}">구조와 코드 보기</button>` : "",
+  ].join("");
+  return `
+    <article class="map-detail is-${n.owner}">
+      <h3>${escapeHtml(n.title)} <small>${ownerLabel[n.owner]}</small></h3>
+      <dl>
+        <dt>하는 일</dt><dd>${escapeHtml(n.does)}</dd>
+        <dt>구현</dt><dd>${escapeHtml(n.by)}</dd>
+        <dt>기획 축</dt><dd>${axis && axis.des.length ? escapeHtml(mapDesText(axis.des)) : "—"}</dd>
+        <dt>코드</dt><dd><code>${escapeHtml(n.code)}</code></dd>
+      </dl>
+      ${actions ? `<div class="map-actions">${actions}</div>` : ""}
+    </article>`;
+}
+
+function renderMapMine() {
+  const axisOf = (id) => [...systemMap.axes, systemMap.base].find((axis) => axis.nodes.includes(id));
+  const link = (id) => `<button type="button" class="map-chip is-${systemMap.nodes[id].owner}" data-map-node="${axisOf(id).id}/${id}">${escapeHtml(systemMap.nodes[id].title)}</button>`;
+  return `
+    <p class="map-des">같은 축 배치에서 직접 구현했거나 뼈대를 만든 노드만 남겼습니다.</p>
+    <div class="map-axes is-mine">${systemMap.axes.map((axis, i) => mapAxisCard(axis, i, true)).join("")}</div>
+    <section class="map-chain">
+      <h3>핵심 전투 사슬 · 코드로 확인한 연결</h3>
+      <ol>${systemMap.chain.map(([from, to, note]) => `<li>${link(from)}<span aria-hidden="true">→</span>${link(to)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</li>`).join("")}</ol>
+    </section>
+    <div class="map-base"><span>기반</span>${systemMap.base.nodes.map(link).join("")}</div>`;
+}
 
 const treeGroups = [
   { title: "핵심 시스템", ids: ["overview", "augment", "field", "pvpProjectile", "aimPrediction", "hitFeedback", "networkSpawn"] },
@@ -844,6 +1073,7 @@ const navStack = [];
 const els = {
   layout: document.getElementById("layout"),
   caseHub: document.getElementById("case-hub"),
+  systemMap: document.getElementById("system-map"),
   caseCards: document.getElementById("case-card-list"),
   caseDetail: document.getElementById("case-detail"),
   tree: document.getElementById("tree"),
@@ -922,6 +1152,9 @@ function renderCaseDetail(item) {
     return;
   }
 
+  const problems = item.problems.map((entry) => `
+    <li><p class="case-problem"><strong>문제</strong>${escapeHtml(entry.problem)}</p><p class="case-solution"><strong>해결</strong>${escapeHtml(entry.solution)}</p></li>
+  `).join("");
   const flow = item.structure.map((step, index) => `
     <li><span>${String(index + 1).padStart(2, "0")}</span>${escapeHtml(step)}</li>
   `).join("");
@@ -959,11 +1192,12 @@ function renderCaseDetail(item) {
       ${heroVisual}
     </section>
     <div class="case-story-grid">
-      <article class="is-wide"><h3>상황</h3><p>${escapeHtml(item.situation)}</p></article>
-      <article><h3>검토한 방식</h3><p>${escapeHtml(item.alternatives)}</p></article>
-      <article><h3>선택한 방식</h3><p>${escapeHtml(item.decision)}</p></article>
+      <article class="is-wide"><h3>① 기획 의도 — 어떤 경험을 주고 싶었나</h3><p>${escapeHtml(item.intent)}</p></article>
+      <article><h3>② 설계 — 그 경험을 위해 정한 규칙</h3><p>${escapeHtml(item.design)}</p></article>
+      <article><h3>③ 구조 — 규칙을 지키려고 만든 구조</h3><p>${escapeHtml(item.build)}</p></article>
+      <article class="is-wide"><h3>④ 만들며 막힌 문제와 해결</h3><ol class="case-problems">${problems}</ol></article>
     </div>
-    <section class="case-flow"><h3>구조·구현 흐름</h3><ol>${flow}</ol></section>
+    <section class="case-flow"><h3>구현 흐름 (코드 기준)</h3><ol>${flow}</ol></section>
     <section class="case-implementation"><h3>구현과 근거</h3><p>${escapeHtml(item.implementation)}</p></section>
     <footer class="case-feedback"><strong>돌아본 점</strong><p>${escapeHtml(item.feedback)}</p></footer>
     <div class="case-actions"><button class="case-cta" type="button" data-case-node="${escapeHtml(item.nodeId)}">CodeMap · 관련 구조와 코드 보기 <span aria-hidden="true">↓</span></button></div>
@@ -989,25 +1223,17 @@ function updateAppNavigation(view) {
 }
 
 function setAppView(view, options = {}) {
-  if (view === "cases") {
-    currentCaseId = null;
-    els.layout.classList.remove("case-mode");
-    renderCaseDetail(null);
-    els.caseHub.hidden = false;
-    els.layout.hidden = true;
-    updateAppNavigation("cases");
-    if (options.updateHash !== false) history.replaceState(null, "", "#cases");
-    return;
-  }
-
   currentCaseId = null;
   els.layout.classList.remove("case-mode");
   renderCaseDetail(null);
-  els.caseHub.hidden = true;
-  els.layout.hidden = false;
+  els.caseHub.hidden = view !== "cases";
+  els.systemMap.hidden = view !== "systems";
+  els.layout.hidden = view !== "code";
   updateAppNavigation(view);
-  if (view === "systems" && options.resetNode !== false) {
-    selectNode("overview", { pushHistory: false, preserveScroll: false, preserveCase: true });
+  if (view === "systems") {
+    renderSystemMap();
+    if (options.updateHash !== false) setMapHash();
+    return;
   }
   if (options.updateHash !== false) history.replaceState(null, "", `#${view}`);
 }
@@ -1019,6 +1245,7 @@ function selectCase(id, options = {}) {
   els.layout.classList.add("case-mode");
   els.caseHub.hidden = true;
   els.layout.hidden = false;
+  els.systemMap.hidden = true;
   updateAppNavigation("cases");
   renderCaseDetail(item);
   if (options.updateHash !== false) history.replaceState(null, "", `#case=${encodeURIComponent(item.id)}`);
@@ -1613,7 +1840,16 @@ function openInitialView() {
     selectCase(caseMatch[1], { updateHash: false });
     return;
   }
-  if (hash === "#systems" || hash === "#code") {
+  const mapMatch = hash.match(/^#map=(.+)$/);
+  if (hash === "#systems" || mapMatch) {
+    const [first, second] = mapMatch ? mapMatch[1].split("/") : [];
+    mapState.mode = first === "mine" ? "mine" : "all";
+    mapState.axis = first && first !== "mine" && mapAxisById(first) ? first : null;
+    mapState.node = mapState.axis && second && systemMap.nodes[second] ? second : null;
+    setAppView("systems", { updateHash: false });
+    return;
+  }
+  if (hash === "#code") {
     setAppView(hash.slice(1), { updateHash: false });
     return;
   }
