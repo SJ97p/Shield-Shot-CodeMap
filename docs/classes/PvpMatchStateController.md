@@ -1,9 +1,15 @@
-# PvpMatchStateController
+# PvpMatchStateController — 한 판의 결투 흐름
 
-## Role
+> 축: 6 1대1 결투 · 시스템 문서: [PvP 복구 회고](../systems/pvp-network-recovery-postmortem.md)
 
-PvP match의 카운트다운, 전투, 라운드 종료, 증강 선택, 점수, 매치 종료 상태를 network state로 관리합니다.
+## 맡은 일
 
-## Source
+PvP 매치의 카운트다운, 전투, 라운드 종료, 증강 선택, 점수, 매치 종료 상태를 네트워크 상태로 관리합니다. 두 화면이 같은 전장을 만들도록 전장 시드(`ArenaSeed`)도 공유합니다.
 
-- `src/Assets/_Project/_Scripts/.../PvpMatchStateController.cs`
+## 설계 이유
+
+전투 상태가 개별 오브젝트에 흩어지면 생성·사망 상황에서 흐름을 되살리기 어렵습니다. 결투 흐름의 기준점을 이 컨트롤러 하나에 두었습니다.
+
+## 소스
+
+- `src/Assets/_Project/_Scripts/Network/PvP/PvpMatchStateController.cs`

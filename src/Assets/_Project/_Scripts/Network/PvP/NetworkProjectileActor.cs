@@ -181,7 +181,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             Runner.Despawn(Object);
         }
 
-        private bool OnProjectileSplitRequested(ProjectileBase projectile, RaycastHit hitInfo)
+        private bool OnProjectileSplitRequested(ProjectileBase projectile, RaycastHit hitInfo, int childCount)
         {
             if (!Object.HasStateAuthority || _despawnRequested || projectile == null)
             {
@@ -197,9 +197,9 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 : projectile.BaseSpeed;
             Vector3 spawnPosition = SplitCollisionBehavior.GetChildSpawnPosition(hitInfo, projectile.ProjectileRadius);
 
-            for (int i = 0; i < SplitCollisionBehavior.ChildCount; i++)
+            for (int i = 0; i < childCount; i++)
             {
-                Vector3 childIncomingDirection = SplitCollisionBehavior.GetChildIncomingDirection(baseDirection, i);
+                Vector3 childIncomingDirection = SplitCollisionBehavior.GetChildIncomingDirection(baseDirection, i, childCount);
                 Quaternion rotation = Quaternion.LookRotation(childIncomingDirection, Vector3.up);
 
                 Runner.Spawn(
@@ -220,6 +220,8 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                         childProjectile.BaseSpeed = projectile.BaseSpeed;
                         childProjectile.ChargeRatio = projectile.ChargeRatio;
                         childProjectile.Velocity = childIncomingDirection * speed;
+                        childProjectile.ProjectileDamage = projectile.ProjectileDamage;
+                        childProjectile.IsCritical = projectile.IsCritical;
                         projectile.CopyBehaviorsTo(childProjectile, typeof(SplitCollisionBehavior));
 
                         if (spawnedObject.TryGetComponent(out NetworkProjectileActor childActor))

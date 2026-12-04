@@ -4,20 +4,27 @@ using Shield_Shot.GameplayCore.Weapon.Projectile;
 using UnityEngine;
 using Shield_Shot.GameplayCore.Network.Pvp;
 using Shield_Shot.InputSystem.Data;
+using Shield_Shot.Core;
 
 namespace Shield_Shot.GameplayCore.Weapon.Projectile
 {
-    public class ProjectileBase : MonoBehaviour
+    public class ProjectileBase : MonoBehaviour, IPoolable
     {
         [Header("Collision Detection")]
         [SerializeField] private LayerMask _environmentLayer; // 벽이나 장애물 레이어
         [SerializeField] private LayerMask _targetLayer;      // 적 캐릭터 레이어
-        [SerializeField] private float _projectileRadius = 0.18f; // 투사체 두께 (구체 레이캐스트용)
+        [SerializeField] private float _projectileRadius = 0.1f; // 투사체 두께 (구체 레이캐스트용)
 
         [Header("Movement Settings")]
         public float BaseSpeed = 10f;
         [SerializeField] private bool _simulateInUpdate = true;
         private Vector3 _velocity;
+
+        [Header("Lifetime")]
+        [Tooltip("아무것도 안 맞고 이 거리(m)를 넘게 날아가면 자동으로 풀에 반환/소멸됩니다.")]
+        [SerializeField] private float _maxTravelDistance = 30f;
+
+        private float _traveledDistance;
 
         public Vector3 Direction
         {
@@ -40,7 +47,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         public event Action<ProjectileBase> ReleaseRequested;
         public event Action<ProjectileBase, RaycastHit> CollisionExecuted;
         public event Action<ProjectileBase, Collider> HitExecuted;
-        public event Func<ProjectileBase, RaycastHit, bool> SplitRequested;
+        public event Func<ProjectileBase, RaycastHit, int, bool> SplitRequested;
 
         private bool _useExternalRelease;
         private bool _isReleased;
@@ -68,14 +75,14 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             _useExternalRelease = isEnabled;
         }
 
-        public bool TryRequestExternalSplit(RaycastHit hitInfo)
+        public bool TryRequestExternalSplit(RaycastHit hitInfo, int childCount)
         {
             if (SplitRequested == null)
             {
                 return false;
             }
 
-            return SplitRequested.Invoke(this, hitInfo);
+            return SplitRequested.Invoke(this, hitInfo, childCount);
         }
 
         // 내부적으로 행동 인스턴스와 우선순위(Priority)를 함께 묶어서 관리하기 위한 구조체
@@ -138,6 +145,13 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             Vector3 moveDelta = Velocity * deltaTime;
             float moveDistance = moveDelta.magnitude;
             Vector3 moveDirection = moveDelta.normalized;
+
+            _traveledDistance += moveDistance;
+            if (_maxTravelDistance > 0f && _traveledDistance >= _maxTravelDistance)
+            {
+                ReleaseOrDestroy();
+                return;
+            }
 
             if (moveDistance > 0f)
             {
@@ -401,12 +415,22 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
         #region Object Pool Integration
 
-        private Shield_Shot.GameplayCore.Weapon.Projectile.ProjectileObjectPool _associatedPool;
+        // 생성/대여될 때 소속 풀(ProjectileObjectPool 등)이 자기 자신으로 되돌아올 콜백을 등록해 준다.
+        private Action<ProjectileBase> _returnToPoolCallback;
 
-        // 생성 시 오브젝트 풀러가 이 투사체의 고향 풀을 등록해 준다.
-        public void SetPool(Shield_Shot.GameplayCore.Weapon.Projectile.ProjectileObjectPool pool)
+        public void SetReturnCallback(Action<ProjectileBase> returnToPoolCallback)
         {
-            _associatedPool = pool;
+            _returnToPoolCallback = returnToPoolCallback;
+        }
+
+        public void OnSpawnedFromPool()
+        {
+            ResetProjectileState();
+            SetUpdateSimulationEnabled(true);
+        }
+
+        public void OnReturnedToPool()
+        {
         }
 
         // 재사용(Get)될 때 호출되어 이전 발사 때 쌓였던 모든 주입 특성과 내부 상태를 초기화한다.
@@ -414,7 +438,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         {
             RestoreMaterialOverride();
 
-            // 1. 주입된 모든 행동 컴포넌트 리스트 청소
             _movementBehaviors.Clear();
             _collisionBehaviors.Clear();
             _hitBehaviors.Clear();
@@ -422,19 +445,17 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             _collisionBuffer.Clear();
             _hitBuffer.Clear();
 
-            // 2. 물리 및 생명주기 데이터 초기화
             _hitTargetIds.Clear();
             _isReleased = false;
             _loggedNoCastHit = false;
             Velocity = Vector3.zero;
+            _traveledDistance = 0f;
 
-            // 3. 다음 발사를 위한 실시간 데이터 초기화
             Launcher = null;
             ChargeRatio = 0f;
             transform.localScale = Vector3.one;
         }
 
-        // 이제 시스템 내부에서 Destroy(gameObject)를 하던 모든 부분을 이 메서드로 대체한다.
         public void ApplyMaterialOverride(Material material, bool replaceAllMaterialSlots = true)
         {
             RestoreMaterialOverride();
@@ -529,9 +550,9 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
                 return;
             }
 
-            if (_associatedPool != null)
+            if (_returnToPoolCallback != null)
             {
-                _associatedPool.Return(this); // 풀이 있으면 풀로 안전하게 반납
+                _returnToPoolCallback(this); // 풀이 있으면 풀로 안전하게 반납
             }
             else
             {

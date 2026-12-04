@@ -39,43 +39,40 @@ function cls(data) {
 
 const nodes = {
   overview: system({
-    title: "게임플레이·PvP 시스템 구조",
-    summary: "Shield & Shot에서 담당한 게임 기획, PM, 전투/네트워크/게임플레이 시스템 설계와 통합 범위를 시스템 단위로 탐색합니다.",
-    intent: "기능 목록보다 먼저 요구사항과 책임 경계를 정리하고, Projectile augment, ElementField, PvP network combat이 서로 다른 구현처럼 흩어지지 않도록 공통 데이터 흐름을 설계했습니다.",
-    issue: "프로젝트가 진행 중이라 구현 속도와 병합 부담이 컸고, 로컬 전투와 Fusion PvP lifecycle 차이 때문에 병합 후 기능이 깨지는 상황이 반복되었습니다.",
-    final: "핵심 설계 축을 Projectile Behavior, ElementField Grid, PvP Projectile Payload, Hit/VFX/Popup Sync, Network Spawn으로 나누고 각 축의 코드 근거와 시행착오를 연결했습니다.",
-    next: "Active cell network sync, Wind/Ice network visual full sync, Profiler 기반 최적화 검증은 추후 개발 단계에서 보강할 예정입니다.",
+    title: "전체 구조 — 한 판의 순서",
+    summary: "무기 얻기 → 전장 열기 → 막고 쏘기 → 증강으로 강해지기 → 전장이 반응한다 → 1대1 결투 순서로 코드를 살펴봅니다.",
+    intent: "무기를 얻어 전장에 들어가고, 양손 조작과 증강으로 싸우며, 지형을 활용한 공략을 결투에서도 이어가도록 설계했습니다.",
+    issue: "로컬 전투와 Fusion 대전은 화살의 생성·소멸 방식이 달라, 코드를 합친 뒤 기능이 깨지는 일이 반복됐습니다.",
+    final: "화살 행동, 전장 격자, 대전 화살의 전송 묶음, 피격·연출·피해 숫자 동기화, 무기·방패 생성을 나눠 코드와 연결했습니다.",
+    next: "데모에서는 1대1 전투를 연결했고, 활성 칸 동기화, 원격 바람·얼음 연출 검증, 입력 외 성능 측정은 남았습니다.",
     classes: ["ProjectileBehaviorSO", "ProjectileShooter", "ProjectileBase", "ElementFieldGrid", "NetworkProjectileFireHandler", "NetworkProjectileActor", "PvpMatchStateController"],
     evidence: [evidence.augment, evidence.gridScene, evidence.weaponShield, evidence.pvpFeedback],
     code: [],
-    graph: `flowchart TD
-      req["게임 기획·PM 요구사항"]
+    graph: `flowchart LR
+      gen["랜덤 필드 생성"]
       input["양손 입력 V2"]
+      aim["조준 예측"]
       augment["투사체 행동·증강"]
       field["속성 필드 그리드"]
       pvp["PvP 네트워크 전투"]
-      aim["조준 예측"]
       spawn["네트워크 무기·방패 생성"]
       hit["피격·VFX·팝업 동기화"]
-
-      req --> input
-      input --> augment
-      req --> field
-      augment --> field
-      augment --> pvp
-      field --> pvp
-      pvp --> aim
+      input -->|"3 → 4"| augment
+      gen -->|"2 → 5"| field
+      augment -->|"4 → 5"| field
+      augment -->|"4 → 6"| pvp
       pvp --> spawn
-      pvp --> hit`,
+      pvp --> hit
+      pvp -.->|"실제 발사 기준"| aim`,
   }),
 
   augment: system({
     title: "투사체 행동·증강 주입 시스템",
-    summary: "투사체 효과를 if문 누적이 아니라 behavior 주입과 우선순위 기반 실행 구조로 확장했습니다.",
-    intent: "랜덤 증강 조합이 매 라운드 다른 전투 경험을 만들 수 있도록, 반사·관통·분열·속성 효과를 Projectile core 수정 없이 조립할 구조가 필요했습니다.",
-    issue: "분열과 난반사가 함께 있을 때 실행 순서에 따라 자식 화살에 다음 효과가 적용될 수도, 적용되지 않아야 할 수도 있었습니다. 즉시 적용 증강과 별도 스킬, 충돌 중 필드 효과도 생명주기가 달랐습니다.",
-    final: "hit/collision/movement behavior를 분리하고 PlayerStatus -> ProjectileShooter -> ProjectileBase 흐름으로 주입합니다. priority로 실행 순서를, inherit으로 자식 화살 전파 여부를 제어합니다. PvP에서는 behavior code/level payload를 Registry가 runtime behavior로 복구합니다.",
-    next: "공개 문서에서는 우선순위 policy와 payload 버전 정책을 더 명시적으로 분리하면 확장 포인트가 더 선명해집니다.",
+    summary: "같은 웨이브도 고른 증강에 따라 화살이 다르게 움직이고 맞힙니다.",
+    intent: "반사·관통·분열·속성 효과를 화살 본체 수정 없이 조합하고, 다른 효과와 겹쳐도 난반사가 사라지지 않게 했습니다.",
+    issue: "분열과 난반사의 실행 순서에 따라 자식 화살에 효과가 잘못 이어질 수 있었습니다. 즉시 적용 증강과 별도 스킬, 충돌 중 장판 효과의 적용 시점도 달랐습니다.",
+    final: "이동·충돌·피격 행동을 나눠 PlayerStatus → ProjectileShooter → ProjectileBase로 붙이고, Priority와 상속 여부로 실행 순서와 자식 전파를 정합니다. 대전에서는 ProjectileBehaviorRegistry가 전송된 코드와 레벨로 행동을 복원합니다.",
+    next: "데모에서는 Priority로 순서를 정했고, 증강을 늘릴 때 기존 순서를 확인해야 하는 제약과 전송 버전 정책의 문서화가 남았습니다.",
     classes: ["ProjectileBehaviorSO", "ProjectileShooter", "ProjectileBase", "ProjectileBehaviorRegistry", "PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry"],
     evidence: [evidence.augment],
     code: [
@@ -103,11 +100,11 @@ const nodes = {
 
   field: system({
     title: "속성 필드·지형 반응 시스템",
-    summary: "전장 모든 셀을 GameObject/Collider로 유지하지 않고 데이터 grid로 관리해 속성 장판, terrain reaction, arena 좌표계를 통합했습니다.",
-    intent: "Fire/Wind/Ice 효과가 단순 VFX가 아니라 전투 규칙과 terrain 상태에 영향을 주는 시스템이 되도록 arena 좌표계를 기준으로 설계했습니다.",
-    issue: "전장 모든 cell마다 GameObject/Collider를 유지하면 필드 상태 관리 비용이 커지고, pivot 기준 판정 때문에 모서리/경계에서 어긋남이 발생했습니다. 화살·몬스터·벽의 충돌 Collider를 없앤 것은 아닙니다.",
-    final: "ElementFieldCellData[,]를 중심으로 Paint/PaintCircle, terrain state, reaction resolver, visual controller, effect system을 분리했습니다.",
-    next: "Active cell network sync는 보류 상태입니다. PvP에서 cell state가 직접 전투 판정 데이터가 되면 network state로 올릴 예정입니다.",
+    summary: "불·바람·얼음 화살이 지나간 자리를 칸 단위로 기억해 지형과 다음 공격에 영향을 줍니다.",
+    intent: "어떤 속성의 무기로 어디를 쏘느냐에 따라 장판과 지형이 달라지도록 전장 좌표를 기준으로 삼았습니다.",
+    issue: "장판용 오브젝트와 충돌체를 모든 칸에 두면 관리 비용이 커지고, 피벗 기준 판정은 모서리에서 어긋났습니다. 화살·몬스터·벽의 충돌체는 유지했습니다.",
+    final: "ElementFieldCellData[,]에 상태를 담고 Paint/PaintCircle의 칠하기, 지형 상태, 반응 판정, 표시, 효과 처리를 나눴습니다.",
+    next: "데모에서는 격자로 장판과 지형을 처리했고, 활성 칸 상태의 네트워크 동기화는 남았습니다.",
     classes: ["ElementFieldGrid", "ElementFieldCellData", "ElementReactionResolver", "ElementFieldEffectSystem", "ElementFieldVisualController", "ArenaTerrainPainter", "ArenaRandomReflectWallBuilder"],
     evidence: [evidence.gridScene, evidence.fireGrass, evidence.windSand, evidence.waterIce],
     code: [
@@ -134,11 +131,11 @@ const nodes = {
 
   pvpProjectile: system({
     title: "PvP 네트워크 투사체 동기화",
-    summary: "로컬 projectile과 다른 네트워크 lifecycle에서도 증강·damage·hit와 팀 제작 VFX가 정상적으로 동작하도록 payload와 RPC 경로를 연결했습니다.",
-    intent: "로컬 전투의 확장 구조를 Fusion PvP로 그대로 가져오되, InputAuthority/StateAuthority 기준으로 발사, payload, spawn, feedback 책임을 나누었습니다.",
-    issue: "네트워크 projectile에는 local context와 SO 직접 참조를 그대로 넘길 수 없고, projectile despawn 이후 VFX 지연 출력도 끊기는 문제가 있었습니다.",
-    final: "NetworkProjectileFireHandler가 payload를 만들고 Runner.Spawn으로 생성합니다. Registry가 code/level을 runtime behavior로 복구하고 NetworkProjectileActor가 hit/collision event를 RPC로 broadcast합니다. 기존 팀 VFX·피드백 요소도 이 lifecycle에서 정상 출력되는지 통합 검증했습니다.",
-    next: "Wind/Ice network visual full sync는 기반 마련 상태이며 proxy visual 최종 검증이 남아 있습니다.",
+    summary: "상대를 막고 맞히는 1대1 결투에서도 화살에 증강이 적용되고 두 화면에 피격 연출이 나타납니다.",
+    intent: "대전에서도 선택한 증강이 화살 행동을 바꾸도록 하고, InputAuthority와 StateAuthority에 발사·생성·피격 표시 책임을 나눴습니다.",
+    issue: "로컬 상태와 ScriptableObject 참조를 그대로 보낼 수 없었고, 화살이 회수되면 뒤늦게 재생될 연출이 끊겼습니다.",
+    final: "NetworkProjectileFireHandler가 전송 묶음을 만들고 Runner.Spawn으로 화살을 생성하며, ProjectileBehaviorRegistry가 코드와 레벨로 행동을 복원합니다. NetworkProjectileActor는 피격·충돌 연출을 RPC로 알립니다.",
+    next: "데모에서는 증강 복원과 연출 전파까지 연결했고, 원격 바람·얼음 연출의 전체 검증은 남았습니다.",
     classes: ["NetworkProjectileFireHandler", "NetworkProjectileActor", "PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry", "ProjectileBehaviorRegistry"],
     evidence: [evidence.pvpFeedback, evidence.weaponShield],
     code: [
@@ -163,11 +160,11 @@ const nodes = {
 
   aimPrediction: system({
     title: "조준선·투사체 판정 정렬",
-    summary: "Aim line과 실제 network projectile의 시작점, collision radius, wall layer 기준을 통일했습니다.",
-    intent: "조준선은 단순 시각 보조가 아니라 실제 판정을 예측하는 기준이어야 하므로 projectile spawn origin/radius와 같은 값을 공유하도록 했습니다.",
-    issue: "초기에는 방향 보간 문제처럼 보였지만 실제 원인은 network projectile spawn offset, prefab radius, PvpWall layer 감지 차이였습니다.",
-    final: "IProjectileAimPredictionProvider를 통해 fire handler가 실제 spawn origin과 projectile radius를 제공하고 AimLineRenderer가 이 값을 우선 사용합니다.",
-    next: "Random reflect 벽은 의도적으로 완전 예측 대상에서 제외했습니다. collider 두께와 visual scale 차이는 prefab tuning과 함께 계속 조정할 지점입니다.",
+    summary: "벽을 이용해 상대를 맞히려면 조준선이 보여 준 길로 화살이 날아가야 합니다.",
+    intent: "막고 쏘는 와중에도 조준선을 믿을 수 있도록 실제 화살의 발사점과 충돌 반경을 함께 씁니다.",
+    issue: "방향 보간 문제처럼 보였지만 실제로는 발사점 오프셋, 프리팹 반경, PvpWall 감지 기준이 달랐습니다.",
+    final: "IProjectileAimPredictionProvider로 발사 처리기가 발사점과 충돌 반경을 제공하고 AimLineRenderer가 우선 사용합니다.",
+    next: "데모에서는 발사 기준을 맞췄고, 난반사 벽은 예측 범위에서 제외했으며 충돌체 두께와 표시 크기 조정은 남았습니다.",
     classes: ["AimLineRenderer", "IProjectileAimPredictionProvider", "NetworkProjectileFireHandler", "WeaponBase"],
     evidence: [evidence.aimLine],
     code: [
@@ -193,11 +190,11 @@ const nodes = {
 
   hitFeedback: system({
     title: "PvP 피격·VFX·데미지 팝업 동기화",
-    summary: "PvP hit이 안 되던 문제를 hitbox/layer 단계에서 복구하고 VFX와 damage popup을 모든 peer에 동기화했습니다.",
-    intent: "네트워크 전투에서는 hit 판정, damage 적용, popup, VFX가 같은 사건처럼 보여야 하지만 실제로는 책임 단계가 다릅니다.",
-    issue: "투사체가 대상을 통과했지만 target candidate 로그가 없었고, 원인은 damage logic이 아니라 player hitbox localPosition override와 자식 collider layer 오염이었습니다.",
-    final: "Player hitbox만 정규화하고 해당 collider만 target layer로 설정했습니다. PvpWeaponHitTarget이 damage를 PvpWeaponHealth로 넘기고 Health가 damage popup RPC를 호출합니다.",
-    next: "디버그 로그는 개발 중에는 유용하지만 공개/릴리즈 전에는 conditional log와 debug flag로 정리할 필요가 있습니다.",
+    summary: "결투에서 화살을 맞힌 순간의 연출과 피해 숫자를 두 화면에 표시합니다.",
+    intent: "두 화면에서 같은 명중으로 보이도록 판정, 피해 적용, 숫자 표시, 연출의 책임을 나눴습니다.",
+    issue: "화살이 상대를 통과해도 피격 후보가 잡히지 않았습니다. 피격 영역의 localPosition과 하위 충돌체의 레이어가 원인이었습니다.",
+    final: "플레이어 피격 영역의 위치와 레이어를 맞췄습니다. PvpWeaponHitTarget이 PvpWeaponHealth에 피해를 넘기면 피해 숫자 표시 RPC를 호출합니다.",
+    next: "데모에서는 피격과 피해 숫자를 맞췄고, 디버그 로그의 조건부 출력 정리는 남았습니다.",
     classes: ["PvpWeaponActorIdentity", "PvpWeaponHitTarget", "PvpWeaponHealth", "NetworkProjectileActor"],
     evidence: [evidence.pvpFeedback],
     code: [
@@ -222,11 +219,11 @@ const nodes = {
 
   networkSpawn: system({
     title: "네트워크 무기·방패 생성 시스템",
-    summary: "로비 선택 데이터가 PvP 클라이언트에서 동일한 weapon/shield prefab으로 복구되도록 ID 기반 spawn 흐름을 구성했습니다.",
-    intent: "각 플레이어가 선택한 무기/방패가 local UI 상태에만 머무르지 않고 network object lifecycle에서 재현되어야 했습니다.",
-    issue: "네트워크 씬에서는 기존 로컬 무기·방패 생성 흐름을 그대로 쓰기 어렵고 authority, spawn order, owner binding을 명확히 나누어야 했습니다.",
-    final: "NetworkWeaponManager와 NetworkShieldSpawnSetup이 WeaponId/ShieldId를 기준으로 prefab을 찾고, PvpWeaponActorIdentity와 NetworkShieldActor가 owner/pose/collider 상태를 정리합니다.",
-    next: "선택 데이터 전달 경로가 더 많아지면 ID registry와 validation 문서를 별도 README로 분리하는 것이 좋습니다.",
+    summary: "로비에서 고른 무기와 방패가 1대1 결투의 두 화면에 같은 장비로 나타납니다.",
+    intent: "각자가 고른 장비로 막고 쏠 수 있도록 선택 데이터를 대전 객체의 생성에 이어 줍니다.",
+    issue: "로컬 장비 생성 흐름을 대전에 그대로 쓰기 어려워 생성 권한과 순서, 소유자 연결을 나눠야 했습니다.",
+    final: "NetworkWeaponManager와 NetworkShieldSpawnSetup이 WeaponId/ShieldId로 프리팹을 찾아 생성합니다. PvpWeaponActorIdentity와 NetworkShieldActor가 소유자·자세·충돌 상태를 맞춥니다.",
+    next: "데모에서는 ID로 장비를 복원했고, ID 등록과 검증 규칙의 별도 문서화는 남았습니다.",
     classes: ["NetworkWeaponManager", "NetworkShieldSpawnSetup", "NetworkShieldActor", "PvpWeaponActorIdentity"],
     evidence: [evidence.weaponShield],
     code: [
@@ -252,11 +249,11 @@ const nodes = {
 Object.assign(nodes, {
   ProjectileBehaviorSO: cls({
     title: "ProjectileBehaviorSO",
-    summary: "Projectile에 주입되는 behavior의 ScriptableObject 기반 추상 규격입니다.",
-    intent: "증강 효과를 데이터/에셋 단위로 관리하면서 projectile core와 분리하기 위한 기반입니다.",
-    issue: "로컬에서는 SO 참조가 자연스럽지만 네트워크 payload에서는 참조를 직접 보낼 수 없습니다.",
-    final: "Network에서는 BehaviorCode/Level로 압축하고 Registry가 다시 runtime behavior로 복구합니다.",
-    next: "공개 문서에서는 각 BehaviorCode의 versioning 정책을 추가하면 좋습니다.",
+    summary: "고른 증강이 화살의 행동이 되도록 효과를 에셋으로 정의합니다.",
+    intent: "증강을 골라 조합할 때 화살 본체와 효과 에셋을 따로 관리합니다.",
+    issue: "로컬 발사에서 쓰는 에셋 참조를 대전으로 그대로 보낼 수 없었습니다.",
+    final: "BehaviorCode/Level을 보내면 ProjectileBehaviorRegistry에서 행동으로 복원합니다.",
+    next: "데모에서는 코드와 레벨을 전송했고, BehaviorCode의 버전 정책 정리는 남았습니다.",
     classes: ["ProjectileBase", "ProjectileShooter", "ProjectileBehaviorRegistry"],
     evidence: [evidence.augment],
     code: [code("GameplayCore/Weapon/Projectile/ProjectileBehaviorSO.cs", "InjectBehavior", ["InjectBehavior"])],
@@ -271,11 +268,11 @@ Object.assign(nodes, {
   }),
   ProjectileShooter: cls({
     title: "ProjectileShooter",
-    summary: "PlayerStatus/Weapon 상태에서 다음 발사체에 들어갈 behavior를 구성하고 ProjectileBase에 주입합니다.",
-    intent: "무기와 증강 선택 흐름을 실제 발사 시점의 projectile 구성으로 변환합니다.",
-    issue: "다음 한 발에만 적용되는 효과와 기본 무기 modifier가 같은 발사 시점에 합쳐져야 했습니다.",
-    final: "Fire 단계에서 built-in modifier와 next-shot behavior를 모아 projectile에 적용합니다.",
-    next: "modifier 우선순위가 늘어나면 policy 객체로 분리할 여지가 있습니다.",
+    summary: "고른 증강과 무기 효과를 실제로 쏘는 화살에 붙입니다.",
+    intent: "발사할 때 장착 무기와 선택한 증강을 한 발에 조합합니다.",
+    issue: "다음 한 발만 바꾸는 효과와 무기 기본 효과를 함께 적용해야 했습니다.",
+    final: "Fire에서 PlayerStatus의 행동과 다음 발 효과, 무기 관통 보너스를 ProjectileBase에 적용합니다.",
+    next: "데모에서는 Fire에서 조합했고, 우선순위 정책은 따로 분리하지 않았습니다.",
     classes: ["ProjectileBase", "ProjectileBehaviorSO", "PlayerStatus"],
     evidence: [evidence.augment],
     code: [code("GameplayCore/Weapon/Projectile/ProjectileShooter.cs", "Fire", ["Fire", "SpawnProjectile", "TryGetProjectileCollisionRadius"])],
@@ -291,11 +288,11 @@ Object.assign(nodes, {
   }),
   ProjectileBase: cls({
     title: "ProjectileBase",
-    summary: "투사체 이동, hit/collision behavior 실행, lifetime을 묶는 runtime projectile core입니다.",
-    intent: "투사체 자체는 공통 lifecycle만 갖고 실제 효과는 외부 behavior로 확장되게 했습니다.",
-    issue: "hit, collision, movement가 한 클래스에 누적되면 증강 조합마다 조건문이 늘어납니다.",
-    final: "AddHitBehavior/AddCollisionBehavior로 외부 효과를 주입하고 ExecuteHit/ExecuteCollision에서 실행합니다.",
-    next: "각 behavior 실행 순서를 명시하는 priority queue를 별도 구조로 분리할 수 있습니다.",
+    summary: "고른 증강에 따라 이동하고 부딪히고 맞히는 화살의 공통 동작을 맡습니다.",
+    intent: "화살의 생성·소멸 흐름을 공유하고 증강 효과는 별도 행동으로 붙입니다.",
+    issue: "이동·충돌·피격 효과를 한곳에 쌓으면 증강 조합마다 조건이 늘어납니다.",
+    final: "이동은 Simulate에서 처리하고 AddHitBehavior/AddCollisionBehavior로 붙인 효과를 ExecuteHit/ExecuteCollision에서 실행합니다.",
+    next: "데모에서는 행동 목록을 우선순위로 정렬했고, 실행 순서 관리는 화살 본체에 남았습니다.",
     classes: ["ProjectileMovement", "IHitBehavior", "ICollisionBehavior", "ProjectileBehaviorSO"],
     evidence: [evidence.augment],
     code: [code("GameplayCore/Weapon/Projectile/ProjectileBase.cs", "AddHitBehavior", ["AddHitBehavior", "AddCollisionBehavior", "ExecuteHit", "ExecuteCollision"])],
@@ -312,11 +309,11 @@ Object.assign(nodes, {
   }),
   ProjectileBehaviorRegistry: cls({
     title: "ProjectileBehaviorRegistry",
-    summary: "Network payload의 behavior code를 실제 ProjectileBehaviorSO로 복구합니다.",
-    intent: "Photon Fusion payload에는 에셋 참조 대신 작은 코드값만 전달하고 런타임에서 복구해야 했습니다.",
-    issue: "로컬 증강 구조와 네트워크 생성 구조 사이에 매핑 계층이 없으면 네트워크 projectile에는 증강/VFX가 적용되지 않았습니다.",
-    final: "Registry가 code/level을 기준으로 behavior를 찾아 projectile에 적용합니다.",
-    next: "등록 누락을 빌드 전에 검증하는 editor validation을 추가하면 안전합니다.",
+    summary: "대전에서도 고른 증강대로 화살이 움직이도록 전송된 효과를 복원합니다.",
+    intent: "에셋 참조 대신 코드를 보내 결투에서 화살 행동을 되살립니다.",
+    issue: "코드와 에셋을 연결하지 않으면 대전 화살에 증강과 연출이 빠졌습니다.",
+    final: "ProjectileBehaviorRegistry가 코드에 해당하는 행동을 찾아 레벨을 적용합니다.",
+    next: "데모에서는 코드로 행동을 복원했고, 빌드 전 등록 누락 검사는 남았습니다.",
     classes: ["PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry", "ProjectileBehaviorSO"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/ProjectileBehaviorRegistry.cs", "ApplyPayload", ["BuildRegistry", "ApplyPayload"])],
@@ -330,11 +327,11 @@ Object.assign(nodes, {
   }),
   PvpProjectileAugmentPayload: cls({
     title: "PvpProjectileAugmentPayload",
-    summary: "Network projectile spawn 시점에 전달되는 augment snapshot payload입니다.",
-    intent: "로컬 PlayerStatus의 증강 상태를 네트워크에서 재현 가능한 작은 데이터로 압축합니다.",
-    issue: "SO 참조를 그대로 동기화할 수 없고, 여러 augment가 동시에 들어갈 수 있습니다.",
-    final: "Entry 배열과 HasAnyAugment 같은 확인 함수를 통해 handler/actor가 동일한 payload를 해석합니다.",
-    next: "payload version field를 두면 이후 확장 때 호환성 설명이 쉬워집니다.",
+    summary: "대전에서 발사한 화살의 여러 증강을 한 전송 묶음에 담습니다.",
+    intent: "발사 시점의 증강 조합을 값으로 보내 결투에서도 재현합니다.",
+    issue: "에셋 참조는 보낼 수 없고 한 발에 여러 증강을 담아야 했습니다.",
+    final: "고정 필드 Entry0~Entry7에 증강을 담고 HasAnyAugment로 유효한 항목을 확인합니다.",
+    next: "데모에서는 고정 필드로 증강을 보냈고, 전송 버전 관리는 남았습니다.",
     classes: ["PvpProjectileAugmentEntry", "NetworkProjectileFireHandler", "ProjectileBehaviorRegistry"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/PvpProjectileAugmentPayload.cs", "HasAnyAugment", ["HasAnyAugment"])],
@@ -349,11 +346,11 @@ Object.assign(nodes, {
   }),
   PvpProjectileAugmentEntry: cls({
     title: "PvpProjectileAugmentEntry",
-    summary: "증강 하나를 BehaviorCode와 Level 두 값으로 담는 네트워크 전송 단위입니다.",
-    intent: "증강 하나를 작은 값 묶음으로 표현해 spawn payload에 넣습니다.",
-    issue: "효과마다 필요한 파라미터가 늘어날 수 있어 현재 구조는 최소 단위에 가깝습니다.",
-    final: "수신 측은 BehaviorCode로 등록된 행동 효과를 찾고 Level로 강도를 맞춰 복구합니다.",
-    next: "확장 파라미터는 optional field나 versioned struct로 분리할 수 있습니다.",
+    summary: "결투에서 쏘는 화살의 증강 하나를 BehaviorCode와 Level로 담습니다.",
+    intent: "발사 시 증강의 종류와 강도를 두 값으로 전달합니다.",
+    issue: "효과마다 추가 값이 필요해지면 이 두 필드만으로는 표현이 어렵습니다.",
+    final: "BehaviorCode로 행동을 찾고 Level로 강도를 맞춰 복원합니다.",
+    next: "데모에서는 두 값만 보냈고, 효과별 추가 값 전송은 남았습니다.",
     classes: ["PvpProjectileAugmentPayload", "ProjectileBehaviorRegistry"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/PvpProjectileAugmentEntry.cs", "BehaviorCode", ["BehaviorCode", "Level"])],
@@ -367,11 +364,11 @@ Object.assign(nodes, {
   }),
   ElementFieldGrid: cls({
     title: "ElementFieldGrid",
-    summary: "Arena 위 속성 필드 상태를 ElementFieldCellData 배열로 관리하는 중심 클래스입니다.",
-    intent: "시각 object가 아니라 데이터 grid가 전투 판정과 terrain 반응의 기준이 되도록 설계했습니다.",
-    issue: "전장 모든 셀을 GameObject/Collider로 유지하면 상태 관리 비용과 좌표 기준의 복잡도가 커졌습니다. 화살·몬스터·벽 충돌 Collider를 없앤 구조는 아닙니다.",
-    final: "Paint/PaintCircle/PaintCell과 TickActiveCells로 필드 상태를 갱신합니다.",
-    next: "Active cell network sync가 들어오면 delta 전송 기준을 이 클래스에서 분리해야 합니다.",
+    summary: "속성 화살이 지나간 칸을 기억해 장판과 지형 반응의 기준으로 씁니다.",
+    intent: "쏘는 위치에 따라 전투가 달라지도록 판정과 지형 반응이 같은 격자를 읽게 했습니다.",
+    issue: "모든 칸을 오브젝트·충돌체로 관리하면 비용과 좌표 계산이 복잡해집니다. 화살·몬스터·벽 충돌체는 유지했습니다.",
+    final: "Paint/PaintCircle/PaintCell로 칠하고 TickActiveCells로 갱신합니다.",
+    next: "데모에서는 활성 칸을 갱신했고, 바뀐 칸의 네트워크 전송은 남았습니다.",
     classes: ["ElementFieldCellData", "ElementReactionResolver", "ElementFieldVisualController", "ElementFieldEffectSystem"],
     evidence: [evidence.gridScene, evidence.fireGrass],
     code: [code("GameplayCore/Field/ElementFieldGrid.cs", "Paint", ["Paint", "PaintCircle", "PaintCell", "TickActiveCells", "TickOngoingHotWindFire"])],
@@ -388,11 +385,11 @@ Object.assign(nodes, {
   }),
   ElementFieldCellData: cls({
     title: "ElementFieldCellData",
-    summary: "속성 필드 한 칸의 element, duration, terrain 상태를 담는 데이터 단위입니다.",
-    intent: "GameObject가 아니라 struct/class 데이터로 field state를 표현합니다.",
-    issue: "visual과 gameplay state가 섞이면 effect sampling과 terrain painting이 서로 영향을 줍니다.",
-    final: "cell data를 기준으로 visual/effect/terrain 시스템이 각자 필요한 값을 읽습니다.",
-    next: "네트워크 sync가 들어오면 dirty flag나 revision이 추가될 수 있습니다.",
+    summary: "속성 화살이 바꾼 한 칸의 속성·지속 시간과 지형을 담습니다.",
+    intent: "장판과 지형은 칸 데이터에 기록해 무기 속성의 결과를 공유합니다.",
+    issue: "표시와 판정 상태가 섞이면 장판 효과 검사와 지형 처리가 얽힙니다.",
+    final: "표시·효과·지형 처리가 칸에서 각자 필요한 값을 읽습니다.",
+    next: "데모에서는 칸 상태를 기록했고, 네트워크 변경 추적은 남았습니다.",
     classes: ["ElementFieldGrid"],
     evidence: [evidence.gridScene],
     code: [code("GameplayCore/Field/ElementFieldCellData.cs", "ElementFieldCellData", ["ElementFieldCellData"])],
@@ -408,11 +405,11 @@ Object.assign(nodes, {
   }),
   ElementReactionResolver: cls({
     title: "ElementReactionResolver",
-    summary: "필드에 새 element가 들어왔을 때 기존 terrain/element와의 반응을 결정합니다.",
-    intent: "Fire/Wind/Ice 반응을 grid painting과 분리해 규칙을 교체 가능하게 했습니다.",
-    issue: "반응 규칙이 grid 내부에 박히면 terrain theme이나 속성 추가 때 수정 범위가 커집니다.",
-    final: "Resolve 함수가 입력 상태를 받아 결과 element/terrain 반응을 반환합니다.",
-    next: "규칙 수가 늘면 table 기반 resolver로 바꾸면 좋습니다.",
+    summary: "불·바람·얼음이 지형이나 기존 장판과 만나면 어떤 반응이 날지 정합니다.",
+    intent: "무기 속성이 전장마다 다른 결과를 내도록 칸을 칠하는 코드에서 반응 규칙을 분리했습니다.",
+    issue: "격자에 반응을 넣으면 지형 테마나 속성을 더할 때 수정 범위가 커집니다.",
+    final: "Resolve가 새 속성과 기존 상태로 결과 속성과 지형 반응을 정합니다.",
+    next: "데모에서는 Resolve에 규칙을 모았고, 표로 분리하지 않았습니다.",
     classes: ["ElementFieldGrid", "ArenaTerrainPainter"],
     evidence: [evidence.fireGrass, evidence.windSand, evidence.waterIce],
     code: [code("GameplayCore/Field/ElementReactionResolver.cs", "Resolve", ["Resolve"])],
@@ -424,11 +421,11 @@ Object.assign(nodes, {
   }),
   ElementFieldEffectSystem: cls({
     title: "ElementFieldEffectSystem",
-    summary: "플레이어/대상 주변의 field sample point를 검사해 적용할 effect cell을 선택합니다.",
-    intent: "필드 상태를 실제 gameplay modifier로 연결하는 sampling 계층입니다.",
-    issue: "center point만 검사하면 큰 collider나 경계 이동에서 체감이 어긋날 수 있습니다.",
-    final: "BuildSamplePoints와 TryFindBestEffectCell로 후보 Cell을 찾아 적용합니다.",
-    next: "대상 크기별 sampling density를 조정할 수 있게 열어두면 좋습니다.",
+    summary: "장판 위를 지나는 대상에 적용할 효과를 고릅니다.",
+    intent: "어디를 쐈는지 전투에 드러나도록 칸 상태를 대상의 효과로 이어 줍니다.",
+    issue: "중심점만 보면 큰 충돌체나 장판 경계에서 판정이 어긋날 수 있습니다.",
+    final: "BuildSamplePoints와 TryFindBestEffectCell로 효과를 적용할 칸을 고릅니다.",
+    next: "데모에서는 여러 지점을 검사했고, 대상 크기별 검사 밀도 조정은 남았습니다.",
     classes: ["ElementFieldGrid", "ElementFieldCellData"],
     evidence: [evidence.gridScene],
     code: [code("GameplayCore/Field/ElementFieldEffectSystem.cs", "TryFindBestEffectCell", ["RefreshTargetsFromScene", "TryFindBestEffectCell", "BuildSamplePoints"])],
@@ -444,11 +441,11 @@ Object.assign(nodes, {
   }),
   ElementFieldVisualController: cls({
     title: "ElementFieldVisualController",
-    summary: "ElementFieldGrid의 데이터 상태를 scene visual/debug 표시로 변환합니다.",
-    intent: "전투 판정 데이터와 visual 표현을 분리해 검증과 연출을 독립시켰습니다.",
-    issue: "visual이 state를 소유하면 network/terrain/effect 시스템이 같은 상태를 공유하기 어렵습니다.",
-    final: "grid state를 읽어 필요한 visual만 갱신합니다.",
-    next: "Wind/Ice network visual sync가 들어오면 proxy visual layer가 추가될 수 있습니다.",
+    summary: "속성 화살이 바꾼 칸을 장판과 디버그 표시로 보여 줍니다.",
+    intent: "장판 표현과 전투 판정 데이터를 분리해 무기 속성의 결과를 표시합니다.",
+    issue: "장판 표시가 상태까지 갖고 있으면 지형·효과·네트워크가 상태를 공유하기 어렵습니다.",
+    final: "ElementFieldGrid를 읽어 바뀐 표시를 갱신합니다.",
+    next: "데모에서는 격자를 장판으로 표시했고, 원격 바람·얼음 연출 검증은 남았습니다.",
     classes: ["ElementFieldGrid"],
     evidence: [evidence.gridScene, evidence.windSand],
     code: [code("GameplayCore/Field/ElementFieldVisualController.cs", "HandleCellChanged", ["HandleCellChanged", "HandleCellCleared"])],
@@ -463,11 +460,11 @@ Object.assign(nodes, {
   }),
   ArenaTerrainPainter: cls({
     title: "ArenaTerrainPainter",
-    summary: "seed/theme 기반 terrain과 pond 상태를 생성하고 field 반응에 맞춰 갱신합니다.",
-    intent: "arena generation과 ElementField 반응이 같은 좌표계를 사용하게 했습니다.",
-    issue: "terrain/pond generation이 field grid와 분리되면 freeze/fire 같은 반응 위치가 어긋납니다.",
-    final: "GenerateThemeTerrain, GeneratePondsFromTheme, RefreshFrozenWaterSurfaceMaterials로 지형 상태를 관리합니다.",
-    next: "Seed based arena generation은 기반 마련 상태라 검증 자료를 더 쌓을 예정입니다.",
+    summary: "같은 라운드에서도 지형과 연못이 달라져 다른 공략을 세우게 합니다.",
+    intent: "연못과 속성 화살이 같은 자리에서 만나도록 지형과 장판에 같은 좌표를 씁니다.",
+    issue: "연못 배치와 격자가 따로 움직이면 얼거나 불이 번지는 위치가 어긋납니다.",
+    final: "GenerateThemeTerrain, GeneratePondsFromTheme, RefreshFrozenWaterSurfaceMaterials로 지형·연못·얼음 수면을 갱신합니다.",
+    next: "데모에서는 시드로 지형을 만들었고, 생성 결과의 추가 검증은 남았습니다.",
     classes: ["ElementFieldGrid", "ElementReactionResolver"],
     evidence: [evidence.waterIce],
     code: [code("GameplayCore/Field/ArenaTerrainPainter.cs", "GenerateThemeTerrain", ["GenerateThemeTerrain", "GeneratePondsFromTheme", "RefreshFrozenWaterSurfaceMaterials"])],
@@ -482,11 +479,11 @@ Object.assign(nodes, {
   }),
   ArenaRandomReflectWallBuilder: cls({
     title: "ArenaRandomReflectWallBuilder",
-    summary: "arena 내부에 random reflect wall을 배치하는 생성 보조 클래스입니다.",
-    intent: "PvP arena 변주를 seed/generation 흐름에 맞춰 추가하기 위한 기반입니다.",
-    issue: "조준 예측과 reflect wall은 의도적으로 완전 일치 대상이 아니어서 체감 조정이 필요합니다.",
-    final: "wall 배치와 gameplay collision layer를 분리해 arena 구성 요소로 사용합니다.",
-    next: "seed replay 검증과 배치 규칙 문서화가 필요합니다.",
+    summary: "판마다 다른 자리에 놓이는 반사 벽이 화살을 쏠 각도를 바꿉니다.",
+    intent: "같은 라운드의 공략도 달라지도록 시드로 대전의 반사 벽 배치를 바꿉니다.",
+    issue: "난반사 벽을 조준선으로 완전히 예측할 수 없어 체감 조정이 필요했습니다.",
+    final: "BuildRandomWalls가 후보 칸을 검사해 벽을 배치하고 전투 충돌 레이어를 설정합니다.",
+    next: "데모에서는 벽을 배치했고, 시드 재현 검증과 규칙 문서화는 남았습니다.",
     classes: ["ArenaTerrainPainter"],
     evidence: [evidence.weaponShield],
     code: [code("GameplayCore/Field/ArenaRandomReflectWallBuilder.cs", "BuildRandomWalls", ["BuildRandomWalls", "ClearGeneratedWalls"])],
@@ -501,11 +498,11 @@ Object.assign(nodes, {
   }),
   NetworkProjectileFireHandler: cls({
     title: "NetworkProjectileFireHandler",
-    summary: "PvP projectile spawn, augment payload 생성, aim prediction provider 역할을 담당합니다.",
-    intent: "발사 요청을 authority 기준으로 처리하고 네트워크 projectile에 필요한 최소 상태를 전달합니다.",
-    issue: "local projectile shooter처럼 직접 생성하면 네트워크 권한/동기화와 충돌합니다.",
-    final: "Fire -> RPC_RequestFire -> SpawnProjectile 경로에서 payload와 spawn transform을 구성합니다.",
-    next: "spawn payload가 커지면 snapshot 생성 책임을 별도 builder로 분리할 수 있습니다.",
+    summary: "결투에서 무기를 쏘면 증강을 담은 화살을 만들고 조준선에 발사 기준을 제공합니다.",
+    intent: "입력 쪽이 요청하고 상태 권한 쪽이 처리해 결투의 발사를 두 화면에 공유합니다.",
+    issue: "로컬처럼 곧바로 화살을 만들면 대전의 생성 권한과 동기화가 어긋납니다.",
+    final: "Fire에서 발사점과 증강을 묶어 SpawnProjectile을 호출하거나 RPC_RequestFire를 보냅니다.",
+    next: "데모에서는 발사 전송 묶음을 만들었고, 그 구성 책임은 발사 처리기에 남았습니다.",
     classes: ["NetworkProjectileActor", "PvpProjectileAugmentPayload", "ProjectileBehaviorRegistry", "IProjectileAimPredictionProvider"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/NetworkProjectileFireHandler.cs", "Fire", ["Fire", "RPC_RequestFire", "SpawnProjectile", "ApplyProjectileBehaviors", "CreateAugmentPayload", "GetPredictedProjectileOrigin"])],
@@ -522,11 +519,11 @@ Object.assign(nodes, {
   }),
   NetworkProjectileActor: cls({
     title: "NetworkProjectileActor",
-    summary: "네트워크 projectile의 movement, hit/collision feedback, element visual sync를 담당합니다.",
-    intent: "발사체가 despawn되어도 hit/collision feedback이 각 peer에 재생되게 합니다.",
-    issue: "local projectile effect 흐름을 그대로 쓰면 proxy에서 VFX/element visual이 누락되었습니다.",
-    final: "FixedUpdateNetwork에서 network movement를 처리하고 RPC_PlayHitVfx/RPC_PlayCollisionVfx로 feedback을 보냅니다.",
-    next: "Wind/Ice visual full sync는 추가 검증이 필요합니다.",
+    summary: "결투에서 날아간 화살의 속성과 맞거나 부딪힌 순간을 두 화면에 표시합니다.",
+    intent: "화살을 회수한 뒤에도 피격·충돌 연출은 참가자 화면에서 재생되도록 했습니다.",
+    issue: "로컬 화살의 연출 흐름을 그대로 쓰면 원격 화면에서 속성이나 연출이 빠졌습니다.",
+    final: "FixedUpdateNetwork에서 이동을 처리하고 RPC_PlayHitVfx/RPC_PlayCollisionVfx로 연출을 전파합니다.",
+    next: "데모에서는 피격·충돌 연출을 전파했고, 바람·얼음 표시의 전체 검증은 남았습니다.",
     classes: ["NetworkProjectileFireHandler", "PvpWeaponHitTarget", "PvpWeaponHealth"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/NetworkProjectileActor.cs", "FixedUpdateNetwork", ["FixedUpdateNetwork", "OnProjectileHitExecuted", "RPC_PlayHitVfx", "RPC_PlayCollisionVfx", "SetElementVisual"])],
@@ -542,11 +539,11 @@ Object.assign(nodes, {
   }),
   PvpWeaponActorIdentity: cls({
     title: "PvpWeaponActorIdentity",
-    summary: "PvP weapon actor의 owner, pose, hit target collider 상태를 정규화합니다.",
-    intent: "spawn된 무기가 플레이어 owner와 hit 판정 기준을 안정적으로 갖도록 합니다.",
-    issue: "자식 collider layer가 모두 바뀌거나 hitbox localPosition이 덮여 hit 판정이 실패했습니다.",
-    final: "ApplyPlayerHitboxLayer와 ApplyNetworkSpawnPose로 필요한 피격 레이어와 생성 자세만 정리합니다.",
-    next: "editor prefab validation을 추가하면 같은 문제가 재발할 가능성을 줄일 수 있습니다.",
+    summary: "대전에 들어온 참가자의 소유자와 시작 자세, 화살에 맞는 영역을 맞춥니다.",
+    intent: "상대 화살이 참가자를 감지하고 소유자를 구별할 수 있게 합니다.",
+    issue: "자식 충돌체의 레이어가 함께 바뀌거나 피격 영역의 localPosition이 덮여 피격이 실패했습니다.",
+    final: "ApplyPlayerHitboxLayer와 ApplyNetworkSpawnPose로 피격 레이어와 시작 자세를 맞춥니다.",
+    next: "데모에서는 피격 영역을 보정했고, 프리팹 자동 검사는 남았습니다.",
     classes: ["PvpWeaponHitTarget", "NetworkWeaponManager"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/PvpWeaponActorIdentity.cs", "ApplyPlayerHitboxLayer", ["Spawned", "ApplyNetworkSpawnPose", "ApplyPlayerHitboxLayer"])],
@@ -562,11 +559,11 @@ Object.assign(nodes, {
   }),
   PvpWeaponHitTarget: cls({
     title: "PvpWeaponHitTarget",
-    summary: "투사체에 맞았을 때 소유자와 발사 직후 유예 시간을 확인하고, 통과한 피해를 체력에 전달합니다. 중복 피격은 ProjectileBase.ExecuteHit에서 거릅니다.",
-    intent: "hit detection과 health mutation을 분리해 원인 추적을 쉽게 했습니다.",
-    issue: "candidate가 잡히지 않는 문제와 damage가 적용되지 않는 문제를 구분해야 했습니다.",
-    final: "CanBeHitBy로 피격 가능 여부를 확인하고 NotifyHit에서 PvpWeaponHealth로 피해를 넘깁니다.",
-    next: "friendly fire나 shield block 정책이 늘어나면 별도 hit policy로 분리할 수 있습니다.",
+    summary: "결투에서 화살에 맞으면 소유자와 발사 직후 유예 시간을 확인해 피해를 넘깁니다. 중복 피격은 ProjectileBase.ExecuteHit에서 거릅니다.",
+    intent: "화살이 닿는 판정과 체력 차감을 구분합니다.",
+    issue: "피격 후보 누락과 체력 차감 실패를 구별해야 했습니다.",
+    final: "CanBeHitBy로 확인하고 NotifyHit에서 PvpWeaponHealth로 피해를 넘깁니다.",
+    next: "데모에서는 소유자와 유예 시간을 검사했고, 별도 피격 정책 분리는 남았습니다.",
     classes: ["PvpWeaponHealth", "NetworkProjectileActor", "PvpWeaponActorIdentity"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/PvpWeaponHitTarget.cs", "NotifyHit", ["CanBeHitBy", "NotifyHit"])],
@@ -580,11 +577,11 @@ Object.assign(nodes, {
   }),
   PvpWeaponHealth: cls({
     title: "PvpWeaponHealth",
-    summary: "PvP weapon/player health와 damage popup RPC를 담당합니다.",
-    intent: "damage 적용과 시각 feedback을 같은 authority 흐름 안에서 처리합니다.",
-    issue: "damage는 적용되는데 popup/VFX가 client마다 다르게 보일 수 있습니다.",
-    final: "ApplyDamage 이후 RPC_ShowDamagePopup을 호출해 모든 peer에서 feedback을 재생합니다.",
-    next: "death/round flow와 더 강하게 연결되면 match state event로 분리할 수 있습니다.",
+    summary: "결투에서 화살을 맞히면 체력이 줄고 두 화면에 피해 숫자가 뜹니다.",
+    intent: "체력 차감과 피해 숫자 표시를 같은 권한 흐름에 연결합니다.",
+    issue: "피해가 적용돼도 숫자나 연출이 두 화면에서 다르게 보일 수 있습니다.",
+    final: "ApplyDamage 뒤 RPC_ShowDamagePopup으로 두 화면에 피해 숫자를 띄웁니다.",
+    next: "데모에서는 사망과 득점도 연결했고, 별도 매치 상태 이벤트 분리는 남았습니다.",
     classes: ["PvpWeaponHitTarget", "PvpMatchStateController"],
     evidence: [evidence.pvpFeedback],
     code: [code("Network/PvP/PvpWeaponHealth.cs", "ApplyDamage", ["ApplyDamage", "RPC_ShowDamagePopup", "Die"])],
@@ -599,11 +596,11 @@ Object.assign(nodes, {
   }),
   PvpMatchStateController: cls({
     title: "PvpMatchStateController",
-    summary: "PvP match lifecycle과 round state를 제어하는 중심 컨트롤러입니다.",
-    intent: "전투 시작/종료 흐름을 개별 projectile/weapon logic에서 분리합니다.",
-    issue: "전투 상태가 개별 오브젝트에 흩어지면 reconnect/spawn/death 상황에서 복구가 어렵습니다.",
-    final: "match state controller를 통해 PvP flow의 기준점을 둡니다.",
-    next: "현재 CodeMap에서는 전투 시스템과 연결되는 범위만 다룹니다.",
+    summary: "두 참가자가 결투 시작을 기다리고 싸운 뒤 증강을 고르는 라운드 흐름을 제어합니다.",
+    intent: "결투 시작과 종료는 개별 화살이나 무기와 별도로 관리합니다.",
+    issue: "전투 상태가 흩어지면 재접속·생성·사망 때 흐름을 복구하기 어렵습니다.",
+    final: "PvpMatchStateController가 현재 대전 단계와 전환을 관리합니다.",
+    next: "데모의 결투 단계 중 이 탐색기는 전투와 연결된 부분만 다룹니다.",
     classes: ["PvpWeaponHealth", "NetworkWeaponManager"],
     evidence: [evidence.weaponShield],
     code: [code("Network/PvP/PvpMatchStateController.cs", "Spawned", ["Spawned", "FixedUpdateNetwork"])],
@@ -619,11 +616,11 @@ Object.assign(nodes, {
   }),
   NetworkWeaponManager: cls({
     title: "NetworkWeaponManager",
-    summary: "PvP weapon prefab을 ID 기반으로 spawn하고 local input binder와 연결합니다.",
-    intent: "로비 선택 데이터가 각 클라이언트의 network object로 일관되게 복구되도록 합니다.",
-    issue: "local weapon manager와 network spawn order/authority를 분리해야 했습니다.",
-    final: "WeaponId를 기준으로 prefab을 선택하고 Runner.Spawn 이후 owner binding을 수행합니다.",
-    next: "ID registry validation을 추가하면 선택 데이터 누락을 빠르게 잡을 수 있습니다.",
+    summary: "대전에 들어가면 고른 무기를 만들고 내 입력을 연결합니다.",
+    intent: "양쪽 화면에서 같은 무기로 막고 쏘도록 로비의 선택을 복원합니다.",
+    issue: "로컬 무기의 생성 순서·권한과 대전 생성 규칙을 구분해야 했습니다.",
+    final: "CreateWeapon이 공유된 무기 ID·종류로 각 화면에서 프리팹을 Instantiate하고 BindLocalInput으로 입력을 연결합니다.",
+    next: "데모에서는 ID로 무기를 복원했고, 등록 누락 자동 검사는 남았습니다.",
     classes: ["PvpWeaponActorIdentity", "NetworkProjectileFireHandler"],
     evidence: [evidence.weaponShield],
     code: [code("Network/PvP/NetworkWeaponManager.cs", "CreateWeapon", ["Spawned", "CreateWeapon", "GetWeaponId"])],
@@ -640,11 +637,11 @@ Object.assign(nodes, {
   }),
   NetworkShieldSpawnSetup: cls({
     title: "NetworkShieldSpawnSetup",
-    summary: "PvP shield prefab을 선택 데이터에 맞춰 spawn합니다.",
-    intent: "방패도 무기와 같은 방식으로 network lifecycle에서 복구되게 합니다.",
-    issue: "local shield state와 network actor state를 구분해야 했습니다.",
-    final: "ShieldId를 resolve하고 NetworkShieldActor를 spawn/bind합니다.",
-    next: "shield skill/augment가 붙으면 payload 구조가 추가될 수 있습니다.",
+    summary: "대전에 들어가면 로비에서 고른 방패를 쓸 수 있게 만듭니다.",
+    intent: "두 화면에서 같은 방패로 대결하도록 선택 데이터를 복원합니다.",
+    issue: "로컬 방패 상태와 대전 객체 상태를 구분해야 했습니다.",
+    final: "ShieldId로 각 화면에서 방패를 만들고 기존 NetworkShieldActor에 연결합니다.",
+    next: "데모에서는 ID로 방패를 복원했고, 스킬·증강의 별도 전송 묶음은 남았습니다.",
     classes: ["NetworkShieldActor", "NetworkShieldColliderDetector"],
     evidence: [evidence.weaponShield],
     code: [code("Network/PvP/NetworkShieldSpawnSetup.cs", "SpawnShield", ["Spawned", "SpawnShield", "GetShieldId"])],
@@ -659,11 +656,11 @@ Object.assign(nodes, {
   }),
   NetworkShieldActor: cls({
     title: "NetworkShieldActor",
-    summary: "방패 참조를 연결하고, 방패 궤도 각도를 상대 화면에 동기화하며, 방패에 맞은 투사체의 반사를 처리합니다.",
-    intent: "방패 visual/collider가 owner 기준으로 안정적으로 동작하게 합니다.",
-    issue: "spawn 시점과 input 연결 시점이 어긋나면 조작/충돌 상태가 꼬입니다.",
-    final: "입력 권한 쪽이 NetworkedOrbitAngle을 갱신하고, 원격 쪽은 LateUpdate에서 그 각도로 부드럽게 따라갑니다. 반사는 NotifyShieldHit에서 권한에 따라 실행하거나 요청합니다.",
-    next: "방패 충돌/반사 정책이 늘어나면 collider detector와 policy를 분리합니다.",
+    summary: "결투에서 방패를 돌리면 상대 화면에도 각도가 반영되고, 맞은 화살은 반사 판정을 받습니다.",
+    intent: "소유자가 방패를 조작하고 두 화면에 각도와 충돌 결과를 공유합니다.",
+    issue: "방패 생성과 입력 연결 시점이 어긋나면 조작과 충돌 상태가 꼬입니다.",
+    final: "상태 권한 쪽이 NetworkedOrbitAngle을 직접 또는 RPC_SetOrbitAngle로 갱신하고 원격 쪽은 LateUpdate에서 따라갑니다. NotifyShieldHit는 권한에 따라 반사하거나 요청합니다.",
+    next: "데모에서는 충돌 감지를 분리했고, 반사 정책의 추가 분리는 남았습니다.",
     classes: ["NetworkShieldSpawnSetup", "NetworkShieldColliderDetector"],
     evidence: [evidence.weaponShield],
     code: [code("Network/PvP/NetworkShieldActor.cs", "Spawned", ["Spawned"])],
@@ -679,11 +676,11 @@ Object.assign(nodes, {
   }),
   NetworkShieldColliderDetector: cls({
     title: "NetworkShieldColliderDetector",
-    summary: "Network shield collider event를 감지하는 보조 컴포넌트입니다.",
-    intent: "shield actor 본체와 collider 감지 책임을 나눕니다.",
-    issue: "collider event를 actor에 몰아넣으면 input/owner 상태와 충돌 로직이 섞입니다.",
-    final: "detector가 충돌 정보를 모으고 actor/policy가 해석할 수 있게 합니다.",
-    next: "반사/블록 판정이 늘면 detector 출력 모델을 명확히 문서화하면 좋습니다.",
+    summary: "방패에 닿은 화살이 튕겨 나갈 수 있는지 검사합니다.",
+    intent: "결투의 방패 조작과 화살 충돌 감지를 따로 처리합니다.",
+    issue: "방패 본체에서 충돌도 처리하면 조작·소유자 상태와 감지가 섞입니다.",
+    final: "OnTriggerEnter에서 방향과 반사 조건을 확인해 NetworkShieldActor에 전달합니다.",
+    next: "데모에서는 충돌 정보를 넘겼고, 감지 결과의 별도 문서화는 남았습니다.",
     classes: ["NetworkShieldActor"],
     evidence: [evidence.weaponShield],
     code: [code("Network/PvP/NetworkShieldColliderDetector.cs", "OnTriggerEnter", ["OnTriggerEnter"])],
@@ -698,11 +695,12 @@ Object.assign(nodes, {
   }),
   AimLineRenderer: cls({
     title: "AimLineRenderer",
-    summary: "실제 projectile 기준으로 aim prediction line을 그립니다.",
-    intent: "눈에 보이는 조준선과 실제 발사체 경로가 같은 기준을 쓰도록 합니다.",
-    issue: "spawn offset/radius/layer가 다르면 조준선은 맞아 보이지만 projectile은 벽에 다르게 부딪힙니다.",
-    final: "IProjectileAimPredictionProvider가 있으면 실제 network fire handler 값을 우선 사용합니다.",
-    next: "reflect wall 예측 범위를 명확히 안내하거나 별도 preview mode를 둘 수 있습니다.",
+    owner: "teamRefactor",
+    summary: "막고 쏘는 동안 화살의 예상 경로와 계산 가능한 반사를 조준선에 그립니다.",
+    intent: "그려진 경로와 실제 화살의 발사·충돌 기준을 맞춥니다.",
+    issue: "발사점·반경·벽 레이어가 다르면 화살이 조준선과 다르게 부딪힙니다.",
+    final: "IProjectileAimPredictionProvider가 있으면 발사 처리기의 실제 값을 우선 사용합니다.",
+    next: "데모에서는 발사 기준을 맞췄고, 난반사 벽의 반사 경로는 예측 범위 밖에 남았습니다.",
     classes: ["IProjectileAimPredictionProvider", "NetworkProjectileFireHandler", "WeaponBase"],
     evidence: [evidence.aimLine],
     code: [code("GameplayCore/Weapon/Aim/AimLineRenderer.cs", "UpdateLine", ["UpdateLine", "ResolveCastRadius", "ResolvePredictionOrigin"])],
@@ -718,11 +716,11 @@ Object.assign(nodes, {
   }),
   IProjectileAimPredictionProvider: cls({
     title: "IProjectileAimPredictionProvider",
-    summary: "AimLineRenderer가 실제 projectile spawn/radius를 가져오기 위한 인터페이스입니다.",
-    intent: "조준선이 구체적인 fire handler 타입에 직접 의존하지 않게 합니다.",
-    issue: "weapon 종류나 network/local handler가 달라져도 aim line은 같은 규격을 써야 합니다.",
-    final: "GetPredictedProjectileOrigin/TryGetProjectileCollisionRadius 규격으로 prediction 값을 제공합니다.",
-    next: "trajectory curve가 추가되면 velocity/provider 함수가 확장될 수 있습니다.",
+    summary: "조준선이 실제 화살과 같은 출발점과 충돌 반경을 쓰게 합니다.",
+    intent: "막고 쏠 때 무기가 바뀌어도 조준선이 공통 규격으로 값을 받습니다.",
+    issue: "로컬과 대전의 발사 방식이 달라도 조준 예측은 이어져야 했습니다.",
+    final: "GetPredictedProjectileOrigin/TryGetProjectileCollisionRadius로 예측값을 제공합니다.",
+    next: "데모에서는 발사점과 반경을 제공했고, 곡선 예측은 규격 범위 밖에 남았습니다.",
     classes: ["AimLineRenderer", "NetworkProjectileFireHandler"],
     evidence: [evidence.aimLine],
     code: [code("GameplayCore/Weapon/Projectile/IProjectileFireHandler.cs", "GetPredictedProjectileOrigin", ["GetPredictedProjectileOrigin", "TryGetProjectileCollisionRadius"])],
@@ -734,11 +732,12 @@ Object.assign(nodes, {
   }),
   WeaponBase: cls({
     title: "WeaponBase",
-    summary: "Weapon 공통 흐름과 projectile fire handler 연결을 담당합니다.",
-    intent: "무기 공통 로직과 발사 방식 구현체를 분리합니다.",
-    issue: "로컬/네트워크 weapon이 섞이면 input과 spawn 책임이 불명확해집니다.",
-    final: "ProjectileFireHandler를 resolve해서 조준선/발사 흐름이 handler를 통해 동작하게 합니다.",
-    next: "weapon 종류가 늘면 handler registry를 명확히 둘 수 있습니다.",
+    owner: "team",
+    summary: "무기로 조준하고 쏘면 이 공통 접점을 거쳐 증강과 대전 발사로 이어집니다.",
+    intent: "조준과 발사는 발사 처리기를 거칩니다.",
+    issue: "로컬과 대전의 생성 방식이 달라 어떤 처리기에 발사를 넘기는지가 중요합니다.",
+    final: "ProjectileFireHandler를 찾아 조준선과 발사 흐름에서 사용합니다.",
+    next: "데모에서는 처리기를 직접 선택하며, 별도 등록 체계는 남았습니다.",
     classes: ["ProjectileShooter", "NetworkProjectileFireHandler", "AimLineRenderer"],
     evidence: [evidence.aimLine],
     code: [code("GameplayCore/Weapon/Core/WeaponBase.cs", "ResolveProjectileFireHandler", ["ProjectileFireHandler", "ResolveProjectileFireHandler"])],
@@ -860,16 +859,16 @@ const systemMap = {
   base: { id: "base", title: "기반", des: [], nodes: ["sceneFlow", "settings"] },
   feedback: { from: "reaction", to: "augment", label: "바람 칸이 다음 화살을 가속" },
   nodes: {
-    login: { title: "로그인·서버 저장", owner: "team", by: "이찬수", does: "GPGS 로그인과 뒤끝 서버 데이터 저장·로드", code: "Backend/, DataManagement/Login/" },
-    gacha: { title: "무기·방패 뽑기", owner: "team", by: "이찬수", does: "뒤끝 서버 함수가 확률을 정하고, 속성·스킬이 붙은 무기·방패를 만든다", code: "DataManagement/GachaSystem/" },
-    inventory: { title: "인벤토리·장착", owner: "team", by: "이찬수", does: "장착한 무기의 속성·스킬이 인게임 전투로 넘어간다", code: "DataManagement/InventorySystem/" },
-    shop: { title: "상점·광고", owner: "team", by: "김현준", does: "상점 화면·상품, 광고 버튼", code: "DataManagement/ShopSystem/, Ads/" },
+    login: { title: "로그인·서버 저장", owner: "team", by: "팀원", does: "GPGS 로그인과 뒤끝 서버 데이터 저장·로드", code: "Backend/, DataManagement/Login/" },
+    gacha: { title: "무기·방패 뽑기", owner: "team", by: "팀원", does: "뒤끝 서버 함수가 확률을 정하고, 속성·스킬이 붙은 무기·방패를 만든다", code: "DataManagement/GachaSystem/" },
+    inventory: { title: "인벤토리·장착", owner: "team", by: "팀원", does: "장착한 무기의 속성·스킬이 인게임 전투로 넘어간다", code: "DataManagement/InventorySystem/" },
+    shop: { title: "상점·광고", owner: "team", by: "팀원", does: "상점 화면·상품, 광고 버튼", code: "DataManagement/ShopSystem/, Ads/" },
     fieldGen: { title: "랜덤 필드 생성", owner: "mine", by: "본인", does: "테마·시드로 지형·물웅덩이·반사벽을 판마다 새로 만든다", code: "GameplayCore/Field/ArenaTerrainPainter.cs", codeNode: "ArenaTerrainPainter", caseId: "grid-cell" },
-    monster: { title: "몬스터·웨이브", owner: "team", by: "최현호", does: "행동 트리 AI·특성·보스, 웨이브·스폰·난이도·스테이지", code: "GameplayCore/Monster/" },
+    monster: { title: "몬스터·웨이브", owner: "team", by: "팀원", does: "행동 트리 AI·특성·보스, 웨이브·스폰·난이도·스테이지", code: "GameplayCore/Monster/" },
     input: { title: "양손 입력 V1 → V2", owner: "mine", by: "본인", does: "터치를 시작한 위치로 방패·공격 역할을 고정하고, 손떨림은 입력 단계에서 거른다", code: "InputSystemV2/", codeNode: "inputV2", caseId: "input-v1-v2" },
-    weapon: { title: "무기·방패·차징", owner: "team", by: "엄기태", does: "활·라이플 차징과 방패. 장착 무기의 속성을 증강 구조의 행동으로 화살에 붙인다", code: "GameplayCore/Weapon/", codeNode: "WeaponBase" },
-    juice: { title: "타격감 연출", owner: "team", by: "엄기태", does: "히트스톱, 카메라 흔들림, 데미지 숫자, 이펙트 에셋", code: "GameplayCore/Weapon/Render/" },
-    augmentUi: { title: "증강 선택 UI", owner: "both", by: "카드 3장·선택 연출 본인 / 리롤·닫기 엄기태 / 바인딩 임기현", does: "웨이브마다 증강 카드 3장을 보여 주고 고르게 한다", code: "GameplayCore/Augment/AugmentPopupUI.cs" },
+    weapon: { title: "무기·방패·차징", owner: "team", by: "팀원", does: "활·라이플 차징과 방패. 장착 무기의 속성을 증강 구조의 행동으로 화살에 붙인다", code: "GameplayCore/Weapon/", codeNode: "WeaponBase" },
+    juice: { title: "타격감 연출", owner: "team", by: "팀원", does: "히트스톱, 카메라 흔들림, 데미지 숫자, 이펙트 에셋", code: "GameplayCore/Weapon/Render/" },
+    augmentUi: { title: "증강 선택 UI", owner: "both", by: "카드 3장·선택 연출 본인 / 리롤·닫기·바인딩 팀원", does: "웨이브마다 증강 카드 3장을 보여 주고 고르게 한다", code: "GameplayCore/Augment/AugmentPopupUI.cs" },
     augmentCore: { title: "증강·투사체 행동 구조", owner: "mine", by: "본인", does: "효과를 화살 안 조건문이 아니라 이동·충돌·피격 행동 단위로 조립한다", code: "GameplayCore/Augment/, Weapon/Projectile/", codeNode: "augment", caseId: "projectile-augment" },
     arrowFx: { title: "화살 효과 7종", owner: "mine", by: "본인", does: "난반사·분열·번개·불·얼음·독·바람", code: "Weapon/Modifier/Behavior/", codeNode: "ProjectileBehaviorSO", caseId: "projectile-augment" },
     otherFx: { title: "그 밖의 효과·무기 스킬", owner: "team", by: "팀원", does: "폭발·연사 등 같은 구조로 더한 효과와 무기 액티브 스킬", code: "Weapon/Projectile/SOScripts/" },
@@ -878,8 +877,8 @@ const systemMap = {
     fieldVfx: { title: "상태·필드 VFX 연결", owner: "mine", by: "본인", does: "상태 유지 이펙트와 칸 속성 표현", code: "GameplayCore/Field/ElementFieldVisualController.cs", codeNode: "ElementFieldVisualController" },
     match: { title: "1대1 매칭", owner: "mine", by: "본인", does: "빠른 매칭으로 두 명이 모이면 진영을 정해 대전으로 넘긴다", code: "Network/NetworkMatchManager.cs, Network/Match/", caseId: "fusion-pvp" },
     pvp: { title: "네트워크 전투", owner: "mine", by: "본인", does: "증강 payload 복구, 무기·방패 스폰, 시점 보정, 매치 상태", code: "Network/PvP/", codeNode: "pvpProjectile", caseId: "fusion-pvp" },
-    sceneFlow: { title: "씬 전환 구조", owner: "both", by: "뼈대 본인 / 서버 연동·로딩 화면 김현준", does: "씬 생명주기, 씬 사이 데이터 전달, 씬별 컨트롤러", code: "Core/SceneFlow/" },
-    settings: { title: "설정·사운드", owner: "mine", by: "본인 (UI 효과음 연결 엄기태)", does: "화면 분할 방식 저장, 채널별 볼륨", code: "Core/Settings/, Audio/" },
+    sceneFlow: { title: "씬 전환 구조", owner: "both", by: "뼈대 본인 / 서버 연동·로딩 화면 팀원", does: "씬 생명주기, 씬 사이 데이터 전달, 씬별 컨트롤러", code: "Core/SceneFlow/" },
+    settings: { title: "설정·사운드", owner: "mine", by: "본인 (UI 효과음 연결은 팀원)", does: "화면 분할 방식 저장, 채널별 볼륨", code: "Core/Settings/, Audio/" },
   },
   // 내가 맡은 부분 보기에서 그리는 연결(코드로 확인한 것만).
   chain: [
@@ -1052,12 +1051,20 @@ function renderMapMine() {
     <div class="map-base"><span>기반</span>${systemMap.base.nodes.map(link).join("")}</div>`;
 }
 
+// 탐색기 노드의 담당 표시. owner가 없으면 직접 구현이다.
+const codeOwnerTag = {
+  team: { tree: "팀원", summary: "팀원 구현" },
+  teamRefactor: { tree: "팀원 작성·직접 개선", summary: "팀원이 만들고 직접 리팩터링" },
+};
+
 const treeGroups = [
-  { title: "핵심 시스템", ids: ["overview", "augment", "field", "pvpProjectile", "aimPrediction", "hitFeedback", "networkSpawn"] },
-  { title: "투사체·증강 클래스", ids: ["ProjectileBehaviorSO", "ProjectileShooter", "ProjectileBase", "ProjectileBehaviorRegistry", "PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry"] },
-  { title: "속성 필드·아레나 클래스", ids: ["ElementFieldGrid", "ElementFieldCellData", "ElementReactionResolver", "ElementFieldEffectSystem", "ElementFieldVisualController", "ArenaTerrainPainter", "ArenaRandomReflectWallBuilder"] },
-  { title: "PvP 네트워크 클래스", ids: ["NetworkProjectileFireHandler", "NetworkProjectileActor", "PvpWeaponActorIdentity", "PvpWeaponHitTarget", "PvpWeaponHealth", "PvpMatchStateController"] },
-  { title: "무기·방패·조준 클래스", ids: ["NetworkWeaponManager", "NetworkShieldSpawnSetup", "NetworkShieldActor", "NetworkShieldColliderDetector", "AimLineRenderer", "IProjectileAimPredictionProvider", "WeaponBase"] },
+  { title: "전체 구조", ids: ["overview"] },
+  { title: "2 전장 열기", ids: ["ArenaTerrainPainter", "ArenaRandomReflectWallBuilder"] },
+  { title: "3 막고 쏘기 · 조준과 발사", ids: ["aimPrediction", "AimLineRenderer", "IProjectileAimPredictionProvider", "WeaponBase"] },
+  { title: "4 증강으로 강해지기", ids: ["augment", "ProjectileBehaviorSO", "ProjectileShooter", "ProjectileBase"] },
+  { title: "5 전장이 반응한다", ids: ["field", "ElementFieldGrid", "ElementFieldCellData", "ElementReactionResolver", "ElementFieldEffectSystem", "ElementFieldVisualController"] },
+  { title: "6 1대1 결투 · 화살과 증강", ids: ["pvpProjectile", "NetworkProjectileFireHandler", "NetworkProjectileActor", "PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry", "ProjectileBehaviorRegistry"] },
+  { title: "6 1대1 결투 · 무기·방패·피격", ids: ["networkSpawn", "hitFeedback", "NetworkWeaponManager", "NetworkShieldSpawnSetup", "NetworkShieldActor", "NetworkShieldColliderDetector", "PvpWeaponActorIdentity", "PvpWeaponHitTarget", "PvpWeaponHealth", "PvpMatchStateController"] },
 ];
 
 const expandedTreeGroups = new Set();
@@ -1297,7 +1304,7 @@ function renderTree() {
       button.type = "button";
       button.className = `tree-item ${node.kind === "class" ? "child" : ""}`;
       button.dataset.id = id;
-      button.textContent = node.title;
+      button.textContent = codeOwnerTag[node.owner] ? `${node.title} · ${codeOwnerTag[node.owner].tree}` : node.title;
       button.addEventListener("click", () => selectNode(id));
       if (id === currentNodeId) button.classList.add("active");
       items.appendChild(button);
@@ -1331,7 +1338,7 @@ async function selectNode(id, options = {}) {
   updateBackButton();
   document.querySelectorAll(".tree-item").forEach((item) => item.classList.toggle("active", item.dataset.id === id));
   els.title.textContent = node.title;
-  els.summary.textContent = node.summary || "";
+  els.summary.textContent = codeOwnerTag[node.owner] ? `${codeOwnerTag[node.owner].summary} · ${node.summary || ""}` : node.summary || "";
   els.intent.textContent = node.intent || "";
   els.issue.textContent = node.issue || "";
   els.final.textContent = node.final || "";
@@ -1515,6 +1522,7 @@ function attachGraphClicks(node) {
     "조준 예측": "aimPrediction",
     "네트워크 무기·방패 생성": "networkSpawn",
     "피격·VFX·팝업 동기화": "hitFeedback",
+    "랜덤 필드 생성": "ArenaTerrainPainter",
   };
   Object.entries(systemAliases).forEach(([label, id]) => labels.set(normalizeLabel(label), id));
 

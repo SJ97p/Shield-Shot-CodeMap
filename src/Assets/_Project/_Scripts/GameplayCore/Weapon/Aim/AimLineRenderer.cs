@@ -1,6 +1,7 @@
 using Shield_Shot.GameplayCore.Weapon.Core;
 using Shield_Shot.GameplayCore.Weapon.Projectile;
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace Shield_Shot.GameplayCore.Weapon.Aim
 {
@@ -39,11 +40,16 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
         [SerializeField, Min(0f)] private float fallbackCastRadius;
         [SerializeField, Min(0.01f)] private float castRadiusMultiplier = 1f;
         [SerializeField, Min(0f)] private float maxPredictionCastRadius = 0.18f;
+
+        [Header("Diagnostics")]
+        [SerializeField] private bool enableDebugLogging;
         #endregion
 
         #region 내부 참조
         private LineRenderer lineRenderer;
         private WeaponBase currentWeapon;
+        private readonly List<Vector3> _pointsBuffer = new List<Vector3>();
+        private Vector3[] _positionsArrayBuffer = System.Array.Empty<Vector3>();
 
         public float MaxLineDistance => maxLineDistance;
         public LayerMask WallLayerMask => wallLayerMask;
@@ -57,6 +63,8 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
             lineRenderer.useWorldSpace = true;
             lineRenderer.enabled = false;
             EnsureWallLayerMask();
+
+            gameObject.layer = 0;
         }
         #endregion
 
@@ -100,7 +108,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
         // 조준선 경로를 갱신
         public void UpdateLine(Vector3 aimDirection, float chargeRatio, Vector3 origin)
         {
-            // 스크린 XY → 월드 XZ 변환
             Vector3 worldDir = AimDirectionUtility.ToWorldXZ(aimDirection);
             if (worldDir == Vector3.zero) return;
 
@@ -109,10 +116,17 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
             Vector3 predictionOrigin = ResolvePredictionOrigin(origin, worldDir);
 
             float totalDistance = Mathf.Lerp(minLineDistance, maxLineDistance, chargeRatio);
-            var points = CalculateBouncePoints(predictionOrigin, worldDir, totalDistance, currentMaxBounce, castRadius);
+            CalculateBouncePoints(predictionOrigin, worldDir, totalDistance, currentMaxBounce, castRadius);
 
-            lineRenderer.positionCount = points.Length;
-            lineRenderer.SetPositions(points);
+            // 포인트 개수가 이전 프레임과 같으면 배열을 재사용한다 (조준 중 대부분의 프레임이 여기 해당)
+            if (_positionsArrayBuffer.Length != _pointsBuffer.Count)
+            {
+                _positionsArrayBuffer = new Vector3[_pointsBuffer.Count];
+            }
+            _pointsBuffer.CopyTo(_positionsArrayBuffer);
+
+            lineRenderer.positionCount = _positionsArrayBuffer.Length;
+            lineRenderer.SetPositions(_positionsArrayBuffer);
         }
 
         private Vector3 ResolvePredictionOrigin(Vector3 firePointOrigin, Vector3 worldDirection)
@@ -130,21 +144,34 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
         #region 내부 메서드
         private int CalculateDynamicBounceCount()
         {
-            // 방어 코드: 기준이 될 SO가 인스펙터에 할당 안 되었거나 싱글톤이 비어있으면 기본값 반환
             if (!TryGetPlayerStatus(out PlayerStatus playerStatus))
-                return defaultBounceCount;
-
-            // PlayerStatus의 CurrentBehaviors 리스트에서 ID가 일치하는 특성이 있는지 매칭 시도
-            int index = playerStatus.CurrentBehaviors.FindIndex(IsReflectBehavior);
-
-            if (index >= 0)
             {
-                // 특성을 보유 중이라면: 기본 반사 횟수 + (특성 레벨 * 레벨당 증가량)
-                int reflectLevel = playerStatus.CurrentBehaviors[index].Level;
-                return defaultBounceCount + (reflectLevel * bounceCountPerLevel);
+                if (enableDebugLogging)
+                {
+                    Debug.Log(
+                        "[AimLineDebug] PlayerStatus 못 찾음 → " +
+                        "defaultBounceCount 사용");
+                }
+
+                return defaultBounceCount;
             }
 
-            // 특성이 리스트에 없다면 0번 혹은 세팅된 기본값 반환
+            int index = playerStatus.CurrentBehaviors.FindIndex(IsReflectBehavior);
+            int level = index >= 0 ? playerStatus.CurrentBehaviors[index].Level : 0;
+
+            if (enableDebugLogging)
+            {
+                Debug.Log(
+                    $"[AimLineDebug] PlayerStatus: {playerStatus.name}, " +
+                    $"ReflectFound: {index >= 0}, " +
+                    $"Level: {level}, " +
+                    $"최종 BounceCount: " +
+                    $"{defaultBounceCount + level * bounceCountPerLevel}");
+            }
+
+            if (index >= 0)
+                return defaultBounceCount + (index >= 0 ? playerStatus.CurrentBehaviors[index].Level * bounceCountPerLevel : 0);
+
             return defaultBounceCount;
         }
 
@@ -220,20 +247,21 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
                    typeName.IndexOf("RandomReflect", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private Vector3[] CalculateBouncePoints(
-            Vector3 origin,
-            Vector3 direction,
-            float remainingDistance,
-            int bounceCount,
-            float castRadius)
+        private void CalculateBouncePoints(
+    Vector3 origin,
+    Vector3 direction,
+    float remainingDistance,
+    int bounceCount,
+    float castRadius)
         {
-            var points = new System.Collections.Generic.List<Vector3> { origin };
+            _pointsBuffer.Clear();
+            _pointsBuffer.Add(origin);
+
             var curOrigin = origin;
             var curDir = direction;
             int remainingBounceCount = Mathf.Max(0, bounceCount);
             bool stoppedByWall = false;
 
-            // 고정된 maxBounceCount 대신 매개변수로 들어온 동적 bounceCount를 루프 한계로 설정함
             while (remainingDistance > 0f)
             {
                 if (TryCastPrediction(curOrigin, curDir, remainingDistance, castRadius, out RaycastHit hit))
@@ -244,7 +272,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
 
                     if (remainingBounceCount <= 0)
                     {
-                        points.Add(bouncePoint);
+                        _pointsBuffer.Add(bouncePoint);
                         stoppedByWall = true;
                         break;
                     }
@@ -254,24 +282,20 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
 
                     curDir.y = 0f;
                     curDir = curDir.normalized;
-                    AddBounceCornerPoints(points, bouncePoint, incomingDir, curDir);
+                    AddBounceCornerPoints(_pointsBuffer, bouncePoint, incomingDir, curDir);
                     curOrigin = bouncePoint + curDir * 0.01f;
                 }
                 else
                 {
-                    // 레이캐스트가 벽에 닿지 않고 공간이 남았을 때 직선 처리 후 탈출
-                    points.Add(curOrigin + curDir * remainingDistance);
-                    return points.ToArray();
+                    _pointsBuffer.Add(curOrigin + curDir * remainingDistance);
+                    return;
                 }
             }
 
-            // 만약 반사 횟수를 다 채웠는데도 남은 거리가 있다면 마지막 튕긴 지점에서 남은 거리만큼 최종 연장선 추가
-            if (!stoppedByWall && remainingDistance > 0f && points.Count > 0)
+            if (!stoppedByWall && remainingDistance > 0f && _pointsBuffer.Count > 0)
             {
-                points.Add(curOrigin + curDir * remainingDistance);
+                _pointsBuffer.Add(curOrigin + curDir * remainingDistance);
             }
-
-            return points.ToArray();
         }
 
         private bool TryCastPrediction(

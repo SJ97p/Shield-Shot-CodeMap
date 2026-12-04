@@ -1,9 +1,15 @@
-# PvpProjectileAugmentPayload
+# PvpProjectileAugmentPayload — 증강을 상대 화면으로 보내는 작은 묶음
 
-## Role
+> 축: 6 1대1 결투 · 시스템 문서: [PvP 화살 동기화](../systems/pvp-network-projectile-sync.md)
 
-PvP projectile에 적용될 augment 목록을 네트워크로 전달하기 위한 payload입니다. SO 참조 대신 behavior code와 level 중심으로 구성합니다.
+## 맡은 일
 
-## Source
+PvP 화살에 붙을 증강 목록을 네트워크로 보내는 묶음입니다. 데이터(ScriptableObject) 참조 대신 증강 코드와 레벨로 이뤄집니다.
 
-- `src/Assets/_Project/_Scripts/.../PvpProjectileAugmentPayload.cs`
+## 설계 이유
+
+ScriptableObject 참조는 그대로 동기화할 수 없고, 여러 증강이 동시에 붙을 수 있습니다. 증강 상태를 다시 만들 수 있는 작은 데이터로 줄이고, 발사 쪽과 화살 쪽이 같은 묶음을 해석하게 했습니다.
+
+## 소스
+
+- `src/Assets/_Project/_Scripts/Network/PvP/PvpProjectileAugmentPayload.cs`
