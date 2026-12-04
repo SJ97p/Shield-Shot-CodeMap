@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shield & Shot — 기획 의도에서 구현까지</title>
-  <link rel="stylesheet" href="style.css?v=20261205-play" />
+  <link rel="stylesheet" href="style.css?v=20261205-parts8" />
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.6/dist/mermaid.min.js"></script>
 </head>
 <body>
@@ -15,9 +15,7 @@
       <p class="project-context">왼손 방패로 막고 오른손으로 조준해 몬스터 웨이브를 막는 모바일 디펜스 슈팅 · <a href="https://github.com/SJ97p/Shield-Shot-CodeMap#readme" target="_blank" rel="noreferrer">게임 소개는 README에서 보기 →</a></p>
     </div>
     <nav class="toplinks" aria-label="CodeMap navigation and external links">
-      <button class="app-nav is-active" type="button" data-app-view="cases">사례로 보기</button>
-      <button class="app-nav" type="button" data-app-view="systems">전체 시스템</button>
-      <button class="app-nav" type="button" data-app-view="code">전체 코드</button>
+      <button class="app-nav is-active" type="button" data-app-view="cases">내가 맡은 파트</button>
       <a href="https://youtube.com/shorts/PGad_509g0w" target="_blank" rel="noreferrer">게임 소개 영상</a>
       <a href="https://youtu.be/p6IyCVZkcaY" target="_blank" rel="noreferrer">포트폴리오 영상</a>
       <a href="https://drive.google.com/file/d/1q5mbOxxHbdVrnt2BMmELpDCsiamxqY8V/view?usp=sharing" target="_blank" rel="noopener noreferrer">빌드 파일 다운로드</a>
@@ -28,14 +26,15 @@
 
   <section id="case-hub" class="case-hub" aria-labelledby="case-hub-title">
     <div class="case-hub-intro">
-      <p class="eyebrow">기획 의도에서 구현까지</p>
-      <h2 id="case-hub-title">한 판의 순서로 본 네 가지 재미</h2>
-      <p>판마다 바뀌는 전장을 보고, 왼손으로 막고 오른손으로 쏘며, 웨이브마다 고른 증강으로 화살을 바꿔 공략합니다. 각 사례는 그 재미를 노린 의도, 정한 규칙, 만들며 막힌 문제와 해결 순서로 읽고, 코드는 그 아래에서 확인할 수 있습니다.</p>
+      <p class="eyebrow">기획 전체 중 내가 구현한 파트</p>
+      <h2 id="case-hub-title">게임 흐름 순서로 본 내가 맡은 파트</h2>
+      <p>판마다 바뀌는 전장을 보고, 왼손으로 막고 오른손으로 쏘며, 웨이브마다 고른 증강으로 화살을 바꿔 공략합니다. 파트마다 이 요소를 어떻게 만들면 재밌을지 기획한 내용, 구현, 만들며 생긴 문제를 어떻게 판단해 풀었는지, 그 결과를 순서대로 읽고, 코드는 그 아래에서 확인할 수 있습니다.</p>
     </div>
     <div id="case-card-list" class="case-card-list"></div>
     <div class="case-hub-links">
-      <button type="button" class="text-link-button" data-app-view="systems">전체 시스템 관계부터 보기 →</button>
-      <button type="button" class="text-link-button" data-app-view="code">클래스·코드 탐색기로 바로 가기 →</button>
+      <span class="case-hub-appendix">부록</span>
+      <button type="button" class="text-link-button" data-app-view="systems">전체 시스템 지도 →</button>
+      <button type="button" class="text-link-button" data-app-view="code">전체 코드 →</button>
     </div>
   </section>
 
@@ -46,8 +45,8 @@
       <div class="panel-head">
         <h2>Explorer</h2>
         <label class="explorer-search" for="explorer-search">
-          <span class="sr-only">에세이·코드 검색</span>
-          <input id="explorer-search" type="search" placeholder="에세이·코드 검색..." autocomplete="off" />
+          <span class="sr-only">파트·코드 검색</span>
+          <input id="explorer-search" type="search" placeholder="파트·코드 검색..." autocomplete="off" />
         </label>
       </div>
       <div id="tree" class="tree"></div>
@@ -55,7 +54,6 @@
 
     <section class="main-panel">
       <section id="case-detail" class="case-detail" hidden></section>
-      <article id="essay" class="essay" aria-labelledby="essay-title" hidden></article>
       <div class="panel-head graph-head">
         <div>
           <h2 id="node-title">Overview</h2>
@@ -144,9 +142,8 @@
     <p id="modal-caption"></p>
   </dialog>
 
-  <script src="essays.js?v=20261205-play"></script>
-  <script src="app.js?v=20261205-play"></script>
-  <script src="input-v2-source-cache.js?v=20261205-play"></script>
-  <script src="input-v2.js?v=20261205-play"></script>
+  <script src="app.js?v=20261205-parts8"></script>
+  <script src="input-v2-source-cache.js?v=20261205-parts8"></script>
+  <script src="input-v2.js?v=20261205-parts8"></script>
 </body>
 </html>

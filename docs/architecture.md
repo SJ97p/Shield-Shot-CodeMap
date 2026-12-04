@@ -37,7 +37,7 @@ flowchart LR
     AUG --> FX["화살 효과 7종"]
     GEN["랜덤 필드 생성"] -->|"지형을 칸에 기록"| REACT["속성 필드 반응"]
     FX -->|"화살이 칸을 칠함"| REACT
-    REACT -.->|"바람 칸이 다음 화살을 가속"| FX
+    REACT -.->|"남은 속성 칸이 다음 화살에 영향"| FX
     REACT --> STATUS["상태이상"]
     FX -->|"독"| STATUS
     STATUS --> VFX["상태·필드 VFX"]
