@@ -1,47 +1,48 @@
-# PvP Network Projectile Sync
+# 상대 화면에서도 같은 증강 화살 — PvP 화살 동기화
 
-## Problem
+> 축: 6 1대1 결투 · 사례: [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=duel)
 
-로컬 projectile은 `ProjectileShooter`가 생성하고 `ProjectileBase.Update`에서 직접 시뮬레이션됩니다. 반면 PvP projectile은 Photon Fusion의 network object lifecycle을 따르며, state authority에서 spawn되고 `NetworkProjectileActor.FixedUpdateNetwork`에서 시뮬레이션됩니다.
+## 의도 — 어떤 경험을 주고 싶었나
 
-이 차이 때문에 로컬에서는 동작하던 증강·damage·VFX가 네트워크 projectile에서는 누락될 수 있었습니다. 특히 VFX와 일부 피드백 구조는 팀원이 증강과 유사한 방식으로 만든 요소였기 때문에, 이를 새로 만든다고 주장하기보다 PvP lifecycle 안에서 정상적으로 재생되게 연결·복구하는 데 초점을 뒀습니다.
+1대1에서는 증강과 무기 속성에 따라 상대를 다르게 공략하고, 상대 화살은 막고 내 화살은 맞히는 짜릿함을 주고 싶었습니다.
 
-## Solution
+## 설계 — 그 경험을 위해 정한 규칙
 
-네트워크 발사는 `NetworkProjectileFireHandler`가 담당하고, 선택된 증강은 SO 참조 대신 `PvpProjectileAugmentPayload`로 변환해 projectile spawn 시점에 주입합니다.
+- 공략이 다양하려면 PvP에서도 증강이 수치가 아니라 화살의 행동으로 살아 있어야 합니다.
+- 맞힌 순간의 피해·피격 연출·피해 숫자는 두 화면에서 같은 사건으로 보여야 합니다.
 
-```text
-InputAuthority
--> NetworkProjectileFireHandler.Fire
--> RPC_RequestFire
--> StateAuthority
--> Runner.Spawn
--> ProjectileBase 초기화
--> PvpProjectileAugmentPayload 적용
--> NetworkProjectileActor 시뮬레이션
-```
+## 구조 — 규칙을 지키려고 만든 구조
 
-## Flow
+혼자 할 때의 화살은 `ProjectileShooter`가 만들고 `ProjectileBase.Update`에서 직접 움직입니다. PvP 화살은 Photon Fusion의 네트워크 오브젝트 흐름을 따라 StateAuthority에서 생성되고 `NetworkProjectileActor.FixedUpdateNetwork`에서 움직입니다.
+
+그래서 네트워크 발사는 `NetworkProjectileFireHandler`가 맡고, 선택한 증강은 데이터(ScriptableObject) 참조 대신 증강 코드·레벨만 담은 `PvpProjectileAugmentPayload`로 바꿔 보냅니다. 받는 쪽에서는 `ProjectileBehaviorRegistry`가 코드로 행동을 복구해, 혼자 할 때와 같은 증강 구조로 화살에 다시 붙입니다.
 
 ```mermaid
 flowchart TD
-    Input[InputAuthority Fire] --> RPC[RPC_RequestFire]
+    Input[InputAuthority 발사] --> RPC[RPC_RequestFire]
     RPC --> Spawn[StateAuthority Runner.Spawn]
     Spawn --> Projectile[ProjectileBase]
     Spawn --> Payload[PvpProjectileAugmentPayload]
     Payload --> Registry[ProjectileBehaviorRegistry]
-    Registry --> Inject[Runtime Behavior Injection]
+    Registry --> Inject[행동 복구·조립]
     Projectile --> Actor[NetworkProjectileActor]
-    Actor --> Hit[Hit / Collision Events]
-    Hit --> VFX[RPC VFX / Damage Popup]
+    Actor --> Hit[피격·충돌 사건]
+    Hit --> VFX[RPC 연출·피해 숫자]
 ```
 
-## Technical Postmortem
+## 만들며 막힌 문제와 해결
 
-네트워크 projectile에 증강이 적용되지 않는 문제는 단순히 데이터가 없는 문제가 아니라, **로컬 projectile과 network projectile의 lifecycle이 다르다**는 데서 출발했습니다.
+- **문제:** 혼자 할 때 동작하던 증강·피해·연출이 네트워크 화살에서는 빠졌습니다. 단순히 데이터가 없는 문제가 아니라, 두 화살의 생성·소멸 흐름이 달라서였습니다. 네트워크 화살에는 발사자(`Launcher`)나 로컬 정보가 없을 수 있고, ScriptableObject 참조는 그대로 보낼 수 없습니다.<br>
+  **해결:** 증강 코드·레벨 묶음과 `ProjectileBehaviorRegistry` 변환 구조를 두고, 화살 생성 직후 피해와 행동을 명시적으로 붙이게 했습니다.
+- **문제:** 연출과 일부 피드백은 팀원이 증강과 비슷한 방식으로 만든 요소라, PvP 흐름 안에서는 재생되지 않았습니다.<br>
+  **해결:** 새로 만들기보다 그 요소들이 네트워크 사건(RPC) 경로를 타고 두 화면에서 정상 출력되도록 연결·복구했습니다.
 
-`Launcher`나 local context가 없을 수 있고, SO 참조를 그대로 전송할 수도 없습니다. 그래서 behavior code/level payload와 registry 변환 구조를 두고, projectile 생성 직후 명시적으로 damage와 behavior를 주입하는 방식으로 정리했습니다.
+## 데모에서 남은 한계
 
-## Portfolio Point
+칸의 활성 상태는 네트워크 상태로 올리지 않았고, 바람·얼음 칸 연출이 상대 화면에서 완전히 같은지는 데모까지 다 검증하지 못했습니다.
 
-로컬 전투에서 만든 확장 구조를 PvP에 그대로 끌고 오지 않고, 네트워크 lifecycle에 맞게 payload, authority, spawn, feedback 경로를 다시 연결한 점이 핵심입니다. 팀 작업에서 이미 존재하던 VFX·피드백 요소도 이 경로에 맞춰 정상 출력되는지 확인하며 통합했습니다.
+## 코드에서 확인할 수 있는 지점
+
+- `NetworkProjectileFireHandler`: 발사 요청, 증강 묶음 생성, 화살 생성
+- `PvpProjectileAugmentPayload`, `ProjectileBehaviorRegistry`: 증강 전송과 복구
+- `NetworkProjectileActor`: 네트워크 화살 이동과 피격·연출 사건

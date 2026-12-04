@@ -1,9 +1,15 @@
-# NetworkWeaponManager
+# NetworkWeaponManager — 장착한 무기를 상대 화면에도
 
-## Role
+> 축: 6 1대1 결투 · 시스템 문서: [네트워크 무기·방패 생성](../systems/network-weapon-shield-spawn.md)
 
-로비 장착 무기 데이터를 PvP 네트워크 actor에서 ID 기반으로 복구하고, 원격 클라이언트에서도 같은 weapon prefab을 생성하도록 관리합니다.
+## 맡은 일
 
-## Source
+로비에서 장착한 무기를 무기 ID로 PvP 네트워크 캐릭터에 복구하고, 상대 화면에서도 같은 무기 프리팹을 생성합니다.
 
-- `src/Assets/_Project/_Scripts/.../NetworkWeaponManager.cs`
+## 설계 이유
+
+로컬 무기 관리와 네트워크 생성 순서·권한을 나눠야 했습니다. 네트워크로 공유한 무기 ID로 각 화면이 프리팹을 불러와(`Resources.Load`) 무기 장착 위치 아래에 직접 생성(`Instantiate`)합니다.
+
+## 소스
+
+- `src/Assets/_Project/_Scripts/Network/PvP/NetworkWeaponManager.cs`

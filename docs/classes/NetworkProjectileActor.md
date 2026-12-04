@@ -1,9 +1,15 @@
-# NetworkProjectileActor
+# NetworkProjectileActor — 두 화면에서 같은 화살과 같은 피격 연출
 
-## Role
+> 축: 6 1대1 결투 · 시스템 문서: [PvP 화살 동기화](../systems/pvp-network-projectile-sync.md)
 
-Network projectile의 simulation과 hit/collision feedback broadcast를 담당합니다. Fusion network tick에서 projectile을 움직이고, VFX는 RPC로 모든 peer에 전달합니다.
+## 맡은 일
 
-## Source
+네트워크 화살의 이동(`FixedUpdateNetwork`)과 피격·충돌 연출 전달(`RPC_PlayHitVfx`, `RPC_PlayCollisionVfx`)을 맡습니다.
 
-- `src/Assets/_Project/_Scripts/.../NetworkProjectileActor.cs`
+## 설계 이유
+
+혼자 할 때의 효과 흐름을 그대로 쓰면 상대 화면에서 연출과 속성 표현이 빠졌습니다. 화살이 사라진 뒤에도 피격·충돌 연출이 두 화면에서 재생되도록 네트워크 사건으로 보냈습니다.
+
+## 소스
+
+- `src/Assets/_Project/_Scripts/Network/PvP/NetworkProjectileActor.cs`

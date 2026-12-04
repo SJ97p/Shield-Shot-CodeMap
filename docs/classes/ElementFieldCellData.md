@@ -1,9 +1,15 @@
-# ElementFieldCellData
+# ElementFieldCellData — 칸 하나의 지형과 속성 상태
 
-## Role
+> 축: 5 전장이 반응한다 · 시스템 문서: [칸 단위 속성 필드](../systems/element-field-grid.md)
 
-cell 하나의 논리 상태를 저장하는 데이터 구조입니다. GameObject cell에 의존하지 않고 terrain과 current element를 데이터로 관리하기 위한 기준입니다.
+## 맡은 일
 
-## Source
+칸 하나의 지형과 현재 속성, 지속 시간을 담는 데이터입니다.
 
-- `src/Assets/_Project/_Scripts/.../ElementFieldCellData.cs`
+## 설계 이유
+
+연출과 게임 상태가 섞이면 효과 판정과 지형 칠하기가 서로 영향을 줍니다. 상태는 이 데이터에만 두고, 연출·효과·지형 시스템이 각자 필요한 값을 읽게 했습니다.
+
+## 소스
+
+- `src/Assets/_Project/_Scripts/GameplayCore/Field/ElementFieldCellData.cs`

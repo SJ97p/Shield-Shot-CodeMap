@@ -1,31 +1,23 @@
-# Current Status & Roadmap
+# 데모에서 멈춘 지점과 남은 한계
 
-Shield & Shot은 현재 개발 진행 중인 프로젝트입니다. 따라서 이 문서는 완성된 기능과 보류/추후 개발 항목을 분리해 기록합니다.
+Shield & Shot은 2026.07.08 데모로 마무리한 프로젝트입니다. 이 문서는 데모에서 플레이 가능했던 범위와, 하지 못한 채 남은 것을 축별로 나눠 적습니다.
 
-## Playable / Integrated
+## 데모에서 플레이 가능했던 범위
 
-| Area | Status |
+| 축 | 플레이 가능했던 것 |
 |---|---|
-| Projectile Behavior 구조 | 플레이 가능 수준 |
-| Augment 선택 흐름 | 플레이 가능 수준 |
-| ElementFieldGrid 데이터 그리드 | 플레이 가능 수준 |
-| Fire / Wind / Ice field | 플레이 가능 수준 |
-| Terrain / Pond generation | 플레이 가능 수준 |
-| Random reflect wall | 플레이 가능 수준 |
-| PvP match flow | 플레이 가능 수준 |
-| Network weapon / shield spawn | 플레이 가능 수준 |
-| Network projectile payload | 플레이 가능 수준 |
-| PvP hit detection | 플레이 가능 수준 |
-| Network VFX sync | 플레이 가능 수준 |
-| Damage popup sync | 플레이 가능 수준 |
-| Seed based arena generation | 플레이 가능 수준 |
-| SceneController context flow | 플레이 가능 수준 |
+| 2 전장 열기 | 지형·물웅덩이 생성, 랜덤 반사벽, 시드 기반 전장 생성 |
+| 3 막고 쏘기 | 양손 입력 V2, 조준선과 실제 판정 정렬 |
+| 4 증강으로 강해지기 | 투사체 행동 조립 구조, 증강 선택 흐름 |
+| 5 전장이 반응한다 | 칸 단위 속성 필드, 불·바람·얼음 반응 |
+| 6 1대1 결투 | 매치 흐름, 네트워크 무기·방패 생성, 증강 화살 전송, 피격 판정, 연출·피해 숫자 동기화 |
+| 기반 | 씬 전환 구조 |
 
-## Deferred / In Progress
+## 남은 한계
 
-| Area | Reason |
-|---|---|
-| Active cell network sync | 현재 기획상 cell active state를 전투 판정의 network state로 올릴 필요가 아직 확정되지 않음 |
-| Wind/Ice network visual full sync | 기반은 마련했지만 proxy visual까지 완전 검증은 추후 항목 |
-| Profiler 기반 최적화 자료 | 추후 최적화 개발 단계에서 측정 예정 |
-| PvP 밸런싱 | 기능 안정화 이후 수치 조정 필요 |
+| 축 | 남은 것 | 이유 |
+|---|---|---|
+| 6 1대1 결투 | 칸 활성 상태의 네트워크 동기화 | 이 상태를 전투 판정에 쓸지 기획이 정해지지 않은 채 데모를 마침 |
+| 6 1대1 결투 | 바람·얼음 칸 연출의 상대 화면 완전 검증 | 기반은 만들었지만 상대 화면 연출까지 다 검증하지 못함 |
+| 6 1대1 결투 | PvP 밸런싱 | 기능 안정화 뒤에 할 수치 조정으로 두었고, 데모까지 하지 못함 |
+| 공통 | 프로파일러 기반 최적화 자료 | 입력 처리 구간 외에는 측정하지 않음([입력 벤치마크](input-system-v2-benchmark.md)) |

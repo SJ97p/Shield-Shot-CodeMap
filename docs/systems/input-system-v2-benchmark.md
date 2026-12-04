@@ -1,4 +1,6 @@
-# V1/V2 Deterministic Input Benchmark
+# 양손 조작 V2가 실제로 나은지 — 결정론적 입력 벤치마크
+
+> 축: 3 막고 쏘기 · 사례: [손이 엇갈려도 흔들리지 않는 양손 조작](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2) · 구조: [Input V1 → V2](input-system-v2-refactoring.md)
 
 ## 측정 목적
 
@@ -111,5 +113,5 @@ Galaxy S23+에서 V2 `ProcessSamples`는 34.4691 ms, V1은 25.7417 ms로 V2의 �
 
 - Marker Total 감소율을 게임 전체 CPU 감소율로 해석하지 않는다.
 - Galaxy S23+ 한 기기의 결과를 모든 Android 기기로 일반화하지 않는다.
-- 네트워크 트래픽 감소는 구조적 가능성이며, Network Tick 기반 전송 정책을 추가한 뒤 별도 측정해야 한다.
-- GC Alloc, 전체 Frame Time P99와 저사양 기기 검증은 후속 측정 항목이다.
+- 네트워크 트래픽 감소는 구조적 가능성일 뿐이며, Network Tick 기반 전송 정책은 데모까지 넣지 않아 측정하지 않았다.
+- GC Alloc, 전체 Frame Time P99와 저사양 기기 검증은 데모까지 측정하지 않았다.

@@ -1,22 +1,30 @@
-# Network Weapon & Shield Spawn
+# 뽑은 무기로 1대1까지 — 네트워크 무기·방패 생성
 
-## Problem
+> 축: 6 1대1 결투 (1 무기 얻기와 연결) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=duel)
 
-PvP에서도 로비/인벤토리에서 장착한 무기와 방패를 사용해야 했습니다. 하지만 원격 클라이언트는 상대의 로컬 `WeaponItem` 또는 `ShieldItem` 인스턴스를 그대로 가질 수 없습니다.
+## 의도 — 어떤 경험을 주고 싶었나
 
-## Solution
+뽑은 무기의 속성·스킬이 전투 방식을 바꾸는 것이 기획의 한 축이었습니다. 1대1에서도 로비·인벤토리에서 장착한 무기와 방패로 싸워야 했습니다.
 
-장착 데이터를 직접 참조하는 대신, networked ID를 기준으로 각 클라이언트가 같은 prefab을 복구하도록 설계했습니다.
+## 설계 — 그 경험을 위해 정한 규칙
+
+- 상대 화면에도 내가 장착한 무기·방패가 그대로 보여야 합니다.
+- 장착 정보는 상대 화면이 복구할 수 있는 최소 정보로 보냅니다.
+
+## 구조 — 규칙을 지키려고 만든 구조
+
+상대 화면은 내 로컬 `WeaponItem`·`ShieldItem` 인스턴스를 가질 수 없습니다. 그래서 장착 데이터를 직접 참조하지 않고, 네트워크로 공유한 ID를 기준으로 각 화면이 같은 프리팹을 불러오게 했습니다.
 
 ```text
-InputAuthority client
--> PlayerDataManager에서 장착 무기/방패 확인
--> WeaponId / ShieldId / WeaponType 전송
--> StateAuthority가 Networked 값 저장
--> 각 peer가 Resources/Prefabs/Network에서 prefab 로드
--> WeaponCore_Network 하위에 생성
+InputAuthority 화면
+→ PlayerDataManager에서 장착 무기·방패 확인
+→ WeaponId / ShieldId / WeaponType 전송
+→ StateAuthority가 네트워크 값으로 저장
+→ 각 화면이 Resources/Prefabs/Network에서 프리팹 로드
+→ 무기 루트 아래 생성
 ```
 
-## Portfolio Point
+## 코드에서 확인할 수 있는 지점
 
-이 구조는 로컬 장착 데이터와 PvP 원격 표시 사이의 간극을 ID 기반 복구로 해결한 사례입니다.
+- `NetworkWeaponManager`: 무기 ID 기반 생성과 입력 연결
+- `NetworkShieldSpawnSetup`: 방패 ID 기반 생성
