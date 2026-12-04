@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shield & Shot Code Map</title>
-  <link rel="stylesheet" href="style.css?v=20261204-docs6" />
+  <link rel="stylesheet" href="style.css?v=20261204-essay" />
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.6/dist/mermaid.min.js"></script>
 </head>
 <body>
@@ -45,8 +45,8 @@
       <div class="panel-head">
         <h2>Explorer</h2>
         <label class="explorer-search" for="explorer-search">
-          <span class="sr-only">모듈 검색</span>
-          <input id="explorer-search" type="search" placeholder="모듈 검색..." autocomplete="off" />
+          <span class="sr-only">에세이·코드 검색</span>
+          <input id="explorer-search" type="search" placeholder="에세이·코드 검색..." autocomplete="off" />
         </label>
       </div>
       <div id="tree" class="tree"></div>
@@ -54,6 +54,7 @@
 
     <section class="main-panel">
       <section id="case-detail" class="case-detail" hidden></section>
+      <article id="essay" class="essay" aria-labelledby="essay-title" hidden></article>
       <div class="panel-head graph-head">
         <div>
           <h2 id="node-title">Overview</h2>
@@ -142,8 +143,9 @@
     <p id="modal-caption"></p>
   </dialog>
 
-  <script src="app.js?v=20261204-docs6"></script>
-  <script src="input-v2-source-cache.js"></script>
-  <script src="input-v2.js?v=20261204-docs6"></script>
+  <script src="essays.js?v=20261204-essay"></script>
+  <script src="app.js?v=20261204-essay"></script>
+  <script src="input-v2-source-cache.js?v=20261204-essay"></script>
+  <script src="input-v2.js?v=20261204-essay"></script>
 </body>
 </html>

@@ -1230,6 +1230,7 @@ function updateAppNavigation(view) {
 }
 
 function setAppView(view, options = {}) {
+  hideEssay();
   currentCaseId = null;
   els.layout.classList.remove("case-mode");
   renderCaseDetail(null);
@@ -1263,6 +1264,29 @@ function renderTree() {
   els.tree.innerHTML = "";
   const query = treeSearchQuery.trim().toLocaleLowerCase("ko-KR");
   let visibleItemCount = 0;
+
+  const essayHeading = document.createElement("h3");
+  essayHeading.className = "tree-section-title";
+  essayHeading.textContent = "에세이";
+  els.tree.appendChild(essayHeading);
+  essays.filter((essay) => essay.title.toLocaleLowerCase("ko-KR").includes(query)).forEach((essay) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tree-item";
+    button.textContent = essay.title;
+    if (essay.id === currentEssayId) {
+      button.classList.add("active");
+      button.setAttribute("aria-current", "true");
+    }
+    button.addEventListener("click", () => selectEssay(essay.id));
+    els.tree.appendChild(button);
+    visibleItemCount += 1;
+  });
+
+  const codeHeading = document.createElement("h3");
+  codeHeading.className = "tree-section-title";
+  codeHeading.textContent = "코드";
+  els.tree.appendChild(codeHeading);
 
   treeGroups.forEach((group) => {
     const groupMatches = group.title.toLocaleLowerCase("ko-KR").includes(query);
@@ -1306,7 +1330,7 @@ function renderTree() {
       button.dataset.id = id;
       button.textContent = codeOwnerTag[node.owner] ? `${node.title} · ${codeOwnerTag[node.owner].tree}` : node.title;
       button.addEventListener("click", () => selectNode(id));
-      if (id === currentNodeId) button.classList.add("active");
+      if (!currentEssayId && id === currentNodeId) button.classList.add("active");
       items.appendChild(button);
       visibleItemCount += 1;
     });
@@ -1318,7 +1342,7 @@ function renderTree() {
   if (visibleItemCount === 0) {
     const empty = document.createElement("p");
     empty.className = "tree-empty";
-    empty.textContent = "일치하는 모듈이 없습니다.";
+    empty.textContent = "일치하는 에세이나 코드가 없습니다.";
     els.tree.appendChild(empty);
   }
 }
@@ -1326,6 +1350,8 @@ function renderTree() {
 async function selectNode(id, options = {}) {
   const node = nodes[id];
   if (!node) return;
+  if (currentEssayId && !options.preserveCase) setAppView("code");
+  else hideEssay();
   if (!options.preserveCase) {
     currentCaseId = null;
     els.layout.classList.remove("case-mode");
@@ -1843,6 +1869,11 @@ document.querySelectorAll("[data-app-view]").forEach((button) => {
 
 function openInitialView() {
   const hash = decodeURIComponent(window.location.hash || "");
+  const essayMatch = hash.match(/^#essay=(.+)$/);
+  if (essayMatch && essays.some((essay) => essay.id === essayMatch[1])) {
+    selectEssay(essayMatch[1], { updateHash: false });
+    return;
+  }
   const caseMatch = hash.match(/^#case=(.+)$/);
   if (caseMatch && getCase(caseMatch[1])) {
     selectCase(caseMatch[1], { updateHash: false });
