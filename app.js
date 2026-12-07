@@ -878,7 +878,7 @@ const systemMap = {
     input: { title: "양손 입력 V1 → V2", owner: "mine", by: "본인", does: "터치를 시작한 위치로 방패·공격 역할을 고정하고, 손떨림은 입력 단계에서 거른다", code: "InputSystemV2/", codeNode: "inputV2", caseId: "input-v1-v2" },
     weapon: { title: "무기·방패·차징", owner: "team", by: "팀원", does: "활·라이플 차징과 방패. 장착 무기의 속성을 증강 구조의 행동으로 화살에 붙인다", code: "GameplayCore/Weapon/", codeNode: "WeaponBase" },
     juice: { title: "타격감 연출", owner: "team", by: "팀원", does: "히트스톱, 카메라 흔들림, 데미지 숫자, 이펙트 에셋", code: "GameplayCore/Weapon/Render/" },
-    augmentUi: { title: "증강 선택 UI", owner: "both", by: "카드 3장·선택 연출 본인 / 리롤·닫기·바인딩 팀원", does: "웨이브마다 증강 카드 3장을 보여 주고 고르게 한다", code: "GameplayCore/Augment/AugmentPopupUI.cs" },
+    augmentUi: { title: "증강 선택 UI", owner: "both", by: "카드 2장·선택 연출 본인 / 리롤·닫기·바인딩 팀원", does: "웨이브마다 증강 카드 2장을 보여 주고 고르게 한다", code: "GameplayCore/Augment/AugmentPopupUI.cs" },
     augmentCore: { title: "증강·투사체 행동 구조", owner: "mine", by: "본인", does: "효과를 화살 안 조건문이 아니라 이동·충돌·피격 행동 단위로 조립한다", code: "GameplayCore/Augment/, Weapon/Projectile/", codeNode: "augment", caseId: "projectile-augment" },
     arrowFx: { title: "화살 효과 7종", owner: "mine", by: "본인", does: "난반사·분열·번개·불·얼음·독·바람", code: "Weapon/Modifier/Behavior/", codeNode: "ProjectileBehaviorSO", caseId: "projectile-augment" },
     otherFx: { title: "그 밖의 효과·무기 스킬", owner: "team", by: "팀원", does: "폭발·연사 등 같은 구조로 더한 효과와 무기 액티브 스킬", code: "Weapon/Projectile/SOScripts/" },
