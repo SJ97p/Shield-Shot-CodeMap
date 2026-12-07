@@ -12,7 +12,7 @@
 |---|---|---|
 | 2 전장 열기 | — | [두 화면에 같은 전장 — 시드 기반 전장 생성](systems/seed-based-arena-generation.md) |
 | 3 막고 쏘기 | [손이 엇갈려도 흔들리지 않는 양손 조작](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2) | [Input V1 → V2](systems/input-system-v2-refactoring.md) · [결정론적 입력 벤치마크](systems/input-system-v2-benchmark.md) · [조준선과 실제 판정 맞추기](systems/projectile-aim-prediction.md) |
-| 4 증강으로 강해지기 | [고를 때마다 다른 무기가 되는 증강](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment) | [투사체 행동 조립 구조](systems/projectile-behavior-augment-injection.md) |
+| 4 증강으로 강해지기 | [화살의 행동을 바꾸는 증강](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment) | [투사체 행동 조립 구조](systems/projectile-behavior-augment-injection.md) |
 | 5 전장이 반응한다 | [같은 라운드, 다른 전장](https://sj97p.github.io/Shield-Shot-CodeMap/#case=grid-cell) | [칸 단위 속성 필드](systems/element-field-grid.md) |
 | 6 1대1 결투 | [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) | [PvP 화살 동기화](systems/pvp-network-projectile-sync.md) · [피격 판정 복구](systems/pvp-hit-detection-recovery.md) · [네트워크 무기·방패 생성](systems/network-weapon-shield-spawn.md) · [PvP 복구 회고](systems/pvp-network-recovery-postmortem.md) |
 | 기반 | — | [씬 전환 구조](systems/scene-context-flow.md) |
