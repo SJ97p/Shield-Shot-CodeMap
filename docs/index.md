@@ -5,6 +5,7 @@
 - [전체 구조 — 한 판의 순서로 본 여섯 축](architecture.md)
 - [데모에서 멈춘 지점과 남은 한계](systems/current-status-and-roadmap.md)
 - [클래스 다이어그램](class-diagram.md)
+- [개발 전에 그린 설계 다이어그램과 최종 코드 대조](initial-design.md)
 
 ## 축별 문서
 

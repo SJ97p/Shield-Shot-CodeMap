@@ -1,0 +1,62 @@
+@startuml
+skinparam componentStyle rectangular
+top to bottom direction
+
+title "전체 시스템 데이터 흐름 및 레이어 구조도"
+
+' --- LAYERS ---
+
+package "Input & Settings Layer" #LightCyan {
+    [InputProvider] --> [TouchRouter] : "원시 터치"
+    [TouchRouter] --> [GestureAnalyzer] : "공격/방어 분배"
+    [TouchRouter] ..> [GameSettingsManager] : "분할 모드 참조"
+    [GameSettingsManager] --> [ResolutionManager]
+    [GameSettingsManager] --> [SoundManager]
+}
+
+package "Event Framework" #LightPink {
+    () "UIEventBus" as EB
+    () "WaveEventBroadcaster" as WB
+}
+
+package "Gameplay Core Layer" #LightYellow {
+    [WeaponManager] --> [IWeaponStrategy] : "전략 패턴"
+    [GestureAnalyzer] ..> [WeaponManager] : "InputContext 스트리밍"
+    
+    [WeaponManager] ..> [ProjectileObjectPool] : "발사 요청"
+    [ProjectileObjectPool] --> [Projectile]
+    [Projectile] --> [StatCalculator] : "최종 데미지 계산"
+    [Projectile] --> [IProjectileModifier] : "특성 (관통/반사/분열)"
+    
+    [MonsterSpawner] --> [MonsterPool] : "Get / Release"
+    [MonsterSpawner] ..> [ISpawnFormation] : "스폰 형태 위임"
+    [MonsterSpawner] --> [MonsterComposer] : "조립 요청"
+    [MonsterComposer] ..> [MonsterBase] : "전략/스탯 주입"
+    
+    [MonsterBase] --> [IMovementBehavior]
+    [MonsterBase] --> [IAttackBehavior]
+    [MonsterBase] ..> [WaveClearChecker] : "사망 이벤트(OnDeath)"
+}
+
+package "Management Layer" #LightGreen {
+    [SceneTransferManager] --> [BaseScene] : "진입점 제어"
+    [WaveManager] --> [IWaveStrategy] : "스테이지/무한 모드"
+    [WaveManager] --> [MonsterSpawner] : "스폰 명령"
+    [WaveClearChecker] --> [WaveManager] : "전멸 감지 -> 다음 웨이브"
+    [WaveManager] --> WB : "웨이브 상태 발행"
+}
+
+package "UI Layer (HUD & Popups)" #Lavender {
+    [HPBarUI] ..> EB : "구독"
+    [GoldUI] ..> EB : "구독"
+    [WaveCountUI] ..> WB : "구독"
+    
+    [UIManager] "1" *-- "0..*" [UI_Popup] : "스택 관리"
+    [UI_Popup] ..> [UI_CanvasSorter] : "레이어 정렬"
+}
+
+' --- GLOBAL CONNECTIONS ---
+[MonsterBase] ..> EB : "피격/골드 변경 알림"
+WB ..> [SoundManager] : "웨이브 사운드 트리거"
+
+@enduml

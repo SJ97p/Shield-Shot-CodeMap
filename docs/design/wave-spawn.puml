@@ -1,0 +1,111 @@
+@startuml
+skinparam componentStyle rectangular
+
+package "Management Layer - Wave Core" {
+    class WaveManager {
+        - waveStrategy : IWaveStrategy
+        - spawner : MonsterSpawner
+        - clearChecker : WaveClearChecker
+        - timingController : WaveTimingController
+        + StartWave() : void
+        + StopWave() : void
+        + RequestNextWave() : void
+    }
+
+    interface IWaveStrategy {
+        + {abstract} GetNextWave() : WaveData
+    }
+
+    class StageWaveStrategy {
+        - waveSO : WaveSO
+        - currentWaveIndex : int
+        + GetNextWave() : WaveData
+    }
+
+    class InfiniteWaveStrategy {
+        - difficultyTable : WaveDifficultyTableSO
+        + GetNextWave() : WaveData
+    }
+
+    class WaveData <<struct>> {
+        + monsters : List<MonsterDataSO>
+        + formation : ISpawnFormation
+        + spawnInterval : float
+        + maxConcurrent : int
+    }
+}
+
+package "Management Layer - Spawner & Formations" {
+    class MonsterSpawner {
+        - monsterPool : MonsterPool
+        - composer : MonsterComposer
+        + SpawnWave(data : WaveData) : void
+    }
+
+    interface ISpawnFormation {
+        + {abstract} Execute(ctx : SpawnContext) : IEnumerator
+    }
+
+    class SingleSpawn { 
+        + Execute(ctx : SpawnContext) : IEnumerator 
+    }
+    class ClusterSpawn { 
+        + Execute(ctx : SpawnContext) : IEnumerator 
+    }
+    class LineFormation { 
+        + Execute(ctx : SpawnContext) : IEnumerator 
+    }
+    class VFormation { 
+        + Execute(ctx : SpawnContext) : IEnumerator 
+    }
+
+    class SpawnContext <<struct>> {
+        + monsters : List<MonsterDataSO>
+        + anchorPosition : Vector3
+        + spawnInterval : float
+        + pool : MonsterPool
+        + composer : MonsterComposer
+    }
+}
+
+package "Management Layer - Checkers & Events" {
+    class WaveClearChecker {
+        - activeMonsterCount : int
+        + OnWaveClear : Action
+        + RegisterMonster(monster : MonsterBase) : void
+        + UnregisterMonster(monster : MonsterBase) : void
+    }
+
+    class WaveTimingController {
+        + OnCountdownTick : Action<int>
+        + StartCountdown(seconds : float) : IEnumerator
+    }
+
+    class WaveEventBroadcaster {
+        + OnWaveStart : Action
+        + OnWaveClear : Action
+        + OnAllWavesComplete : Action
+    }
+}
+
+' --- 관계 정의 ---
+WaveManager --> IWaveStrategy : "웨이브 데이터 추출 (전략 패턴)"
+WaveManager --> MonsterSpawner : "스폰 명령"
+WaveManager --> WaveClearChecker : "전멸 모니터링"
+WaveManager --> WaveTimingController : "대기 시간 제어"
+
+IWaveStrategy <|.. StageWaveStrategy
+IWaveStrategy <|.. InfiniteWaveStrategy
+IWaveStrategy ..> WaveData : "생성"
+
+MonsterSpawner ..> ISpawnFormation : "스폰 패턴 위임"
+MonsterSpawner ..> SpawnContext : "컨텍스트 구성"
+ISpawnFormation ..> SpawnContext : "참조하여 스폰 수행"
+
+ISpawnFormation <|.. SingleSpawn
+ISpawnFormation <|.. ClusterSpawn
+ISpawnFormation <|.. LineFormation
+ISpawnFormation <|.. VFormation
+
+WaveClearChecker ..> WaveEventBroadcaster : "이벤트 브로드캐스팅"
+@enduml

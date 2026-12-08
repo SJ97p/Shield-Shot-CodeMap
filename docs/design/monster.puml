@@ -1,0 +1,88 @@
+@startuml
+skinparam componentStyle rectangular
+
+package "Gameplay Core Layer - Monster Core" {
+    enum MonsterState {
+        Idle
+        Move
+        Attack
+        Dead
+    }
+
+    interface IMonster {
+        + {abstract} TakeDamage(damage : float) : void
+        + {abstract} Die() : void
+        + {abstract} Initialize(data : MonsterDataSO) : void
+    }
+
+    class MonsterBase {
+        - currentState : MonsterState
+        - movementBehavior : IMovementBehavior
+        - attackBehavior : IAttackBehavior
+        - currentHP : float
+        + OnDeath : Action
+        + TakeDamage(damage : float) : void
+        + Die() : void
+        + Initialize(data : MonsterDataSO) : void
+    }
+
+    class MonsterComposer {
+        + Compose(data : MonsterDataSO, diffMult : float, target : GameObject) : MonsterBase
+    }
+    
+    class MonsterHitHandler {
+        - monsterBase : MonsterBase
+        + OnProjectileHit(finalDamage : float) : void
+    }
+}
+
+package "Gameplay Core Layer - AI Strategies" {
+    interface IMovementBehavior {
+        + {abstract} Execute(self : Transform, target : Transform, speed : float) : void
+    }
+    class ChaseMovement { 
+        + rigidbody2D : Rigidbody2D
+        + Execute(self : Transform, target : Transform, speed : float) : void
+    }
+    class ZigzagMovement { 
+        - sineOffset : float
+        + Execute(self : Transform, target : Transform, speed : float) : void
+    }
+    class NullMovement { 
+        + Execute(self : Transform, target : Transform, speed : float) : void
+    }
+
+    interface IAttackBehavior {
+        + {abstract} Execute(self : Transform, target : Transform) : void
+    }
+    class SingleShotAttack { 
+        - cooldown : float
+        + Execute(self : Transform, target : Transform) : void
+    }
+    class SpreadAttack { 
+        - splitCount : int
+        + Execute(self : Transform, target : Transform) : void
+    }
+    class BarrageAttack { 
+        + Execute(self : Transform, target : Transform) : void
+    }
+}
+
+' --- 관계 정의 ---
+IMonster <|.. MonsterBase
+MonsterBase *-- MonsterState
+
+MonsterBase "1" *-- "1" IMovementBehavior : "전략 주입"
+MonsterBase "1" *-- "1" IAttackBehavior : "전략 주입"
+
+IMovementBehavior <|.. ChaseMovement
+IMovementBehavior <|.. ZigzagMovement
+IMovementBehavior <|.. NullMovement
+
+IAttackBehavior <|.. SingleShotAttack
+IAttackBehavior <|.. SpreadAttack
+IAttackBehavior <|.. BarrageAttack
+
+MonsterHitHandler --> MonsterBase : "데미지 전달"
+MonsterComposer ..> MonsterBase : "팩토리 패턴으로 생성 및 조립"
+@enduml

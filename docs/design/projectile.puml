@@ -1,0 +1,85 @@
+@startuml
+skinparam componentStyle rectangular
+
+package "Gameplay Core Layer - Weapon" {
+    class WeaponManager {
+        - currentWeapon : IWeaponStrategy
+    }
+}
+
+package "Gameplay Core Layer - Projectile Core" {
+    class Projectile {
+        - movement : ProjectileMovement
+        - collisionDetector : CollisionDetector
+        - damageProcessor : DamageProcessor
+        - modifiers : List<IProjectileModifier>
+        + Launch(direction : Vector3, speed : float, damage : float) : void
+        + AddModifier(modifier : IProjectileModifier) : void
+    }
+
+    class ProjectileMovement {
+        - direction : Vector3
+        - speed : float
+        + Move() : void
+    }
+
+    class CollisionDetector {
+        + OnCollisionDetected : Action<Collider>
+    }
+
+    class DamageProcessor {
+        - baseDamage : float
+        + ProcessDamage(target : GameObject) : void
+    }
+
+    class StatCalculator {
+        + CalculateFinalStats(weaponData : WeaponData, chargeRatio : float) : FinalStats
+    }
+    
+    class FinalStats <<struct>> {
+        + damage : float
+        + speed : float
+        + scale : float
+    }
+}
+
+package "Gameplay Core Layer - Projectile Modifiers" {
+    interface IProjectileModifier {
+        + {abstract} OnAwake(projectile : Projectile) : void
+        + {abstract} OnCollision(collider : Collider) : void
+    }
+
+    class SplitModifier {
+        - splitCount : int
+        - splitAngle : float
+        + OnCollision(collider : Collider) : void
+    }
+
+    class PierceModifier {
+        - pierceCount : int
+        + OnCollision(collider : Collider) : void
+    }
+
+    class ReflectModifier {
+        - reflectCount : int
+        + OnCollision(collider : Collider) : void
+    }
+}
+
+' --- 관계 정의 ---
+WeaponManager ..> StatCalculator : "발사 전 스탯 계산 요청"
+StatCalculator ..> FinalStats : "결과 데이터 생성"
+WeaponManager ..> Projectile : "ProjectileObjectPool을 통해 생성 및 Launch()"
+
+Projectile *-- ProjectileMovement
+Projectile *-- CollisionDetector
+Projectile *-- DamageProcessor
+Projectile "1" *-- "0..*" IProjectileModifier : "런타임 모듈 주입 (컴포지션)"
+
+IProjectileModifier <|.. SplitModifier
+IProjectileModifier <|.. PierceModifier
+IProjectileModifier <|.. ReflectModifier
+
+CollisionDetector ..> IProjectileModifier : "충돌 이벤트 전파"
+DamageProcessor ..> StatCalculator : "최종 데미지 계산치 참조"
+@enduml
