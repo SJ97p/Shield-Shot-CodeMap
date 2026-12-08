@@ -1,0 +1,79 @@
+@startuml
+skinparam componentStyle rectangular
+
+package "UI Framework - Event System" {
+    class UIEventBus {
+        + {static} OnHPChanged : Action<float>
+        + {static} OnGoldChanged : Action<int>
+        + {static} OnEquipmentSwapped : Action<string, string>
+        + {static} OnMonsterCountChanged : Action<int, int>
+        + {static} PublishHPChanged(ratio : float) : void
+        + {static} PublishGoldChanged(amount : int) : void
+    }
+}
+
+package "UI Framework - HUD Views" {
+    class HPBarUI {
+        - hpSlider : Slider
+        + OnHPChanged(ratio : float) : void
+    }
+
+    class GoldUI {
+        - goldText : Text
+        + OnGoldChanged(amount : int) : void
+    }
+
+    class EquipmentSlotUI {
+        - mainWeaponIcon : Image
+        - subWeaponIcon : Image
+        - coolTimeImage : Image
+        + OnEquipmentSwapped(main : string, sub : string) : void
+    }
+}
+
+package "UI Framework - Popup Management" {
+    class UIManager {
+        - {static} instance : UIManager
+        - popupStack : Stack<UI_Popup>
+        + {static} Instance : UIManager <<get>>
+        + OpenPopup(popupName : string) : UI_Popup
+        + CloseTopPopup() : void
+        + ClearAllPopups() : void
+    }
+
+    abstract class UI_Popup {
+        - canvasSorter : UI_CanvasSorter
+        + {abstract} Open() : void
+        + {abstract} Close() : void
+    }
+
+    class PausePopupUI {
+        + Open() : void
+        + Close() : void
+        + OnClickResume() : void
+        + OnClickLobby() : void
+    }
+
+    class AugmentPopupUI {
+        + Open() : void
+        + Close() : void
+        + OnSelectCard(index : int) : void
+    }
+
+    class UI_CanvasSorter {
+        - cachedCanvas : Canvas
+        + SetSortingOrder(order : int) : void
+    }
+}
+
+' --- 관계 정의 ---
+HPBarUI ..> UIEventBus : "OnHPChanged 구독"
+GoldUI ..> UIEventBus : "OnGoldChanged 구독"
+EquipmentSlotUI ..> UIEventBus : "OnEquipmentSwapped 구독"
+
+UIManager "1" *-- "0..*" UI_Popup : "Stack 구조로 후입선출(LIFO) 관리"
+UI_Popup <|-- PausePopupUI
+UI_Popup <|-- AugmentPopupUI
+UI_Popup *-- UI_CanvasSorter : "오픈 시 레이어 정렬 위임"
+
+@enduml

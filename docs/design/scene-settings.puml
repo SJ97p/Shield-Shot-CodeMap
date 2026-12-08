@@ -1,0 +1,82 @@
+@startuml
+skinparam componentStyle rectangular
+
+package "Infrastructure - Scene Management" {
+    class SceneTransferManager {
+        - {static} instance : SceneTransferManager
+        + {static} Instance : SceneTransferManager <<get>>
+        + LoadSceneAsync(sceneName : string) : void
+        - UpdateLoadingProgress() : IEnumerator
+    }
+
+    abstract class BaseScene {
+        # sceneType : string
+        # {abstract} Awake() : void
+        # {abstract} Start() : void
+        # {abstract} InitializeScene() : void
+    }
+
+    class IntroScene {
+        # Awake() : void
+        # Start() : void
+        # InitializeScene() : void
+    }
+
+    class LobbyScene {
+        # Awake() : void
+        # Start() : void
+        # InitializeScene() : void
+    }
+
+    class PlayScene {
+        # Awake() : void
+        # Start() : void
+        # InitializeScene() : void
+    }
+}
+
+package "Infrastructure - Settings & Audio" {
+    enum AudioChannel {
+        BGM
+        SFX
+        UI
+    }
+
+    class GameSettingsManager {
+        - {static} instance : GameSettingsManager
+        - currentSplitMode : string
+        + {static} Instance : GameSettingsManager <<get>>
+        + OnVolumeChanged : Action<AudioChannel, float>
+        + CurrentSplitMode : string <<get>> <<set>>
+        + SaveSettings() : void
+        + LoadSettings() : void
+    }
+
+    class ResolutionManager {
+        + OnResolutionChanged() : void
+        + SetResolution(width : int, height : int, fullScreen : bool) : void
+    }
+
+    class SoundManager {
+        - {static} instance : SoundManager
+        - audioSourcePool : List<AudioSource>
+        - mixerGroupMap : Dictionary<AudioChannel, AudioMixerGroup>
+        + {static} Instance : SoundManager <<get>>
+        + PlaySound(channel : AudioChannel, clip : AudioClip) : void
+        + SetChannelVolume(channel : AudioChannel, volume : float) : void
+    }
+}
+
+' --- 관계 정의 ---
+BaseScene <|-- IntroScene
+BaseScene <|-- LobbyScene
+BaseScene <|-- PlayScene
+
+SceneTransferManager ..> BaseScene : "Async 로딩 후 씬 전환 제어"
+
+GameSettingsManager --> ResolutionManager : "해상도 설정 동기화"
+GameSettingsManager ..> AudioChannel : "채널 식별자 활용"
+SoundManager ..> AudioChannel : "채널별 오디오 믹서 그룹 바인딩"
+
+GameSettingsManager "1" <.. "1" SoundManager : "OnVolumeChanged 이벤트 구독"
+@enduml
