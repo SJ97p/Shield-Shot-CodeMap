@@ -1,6 +1,6 @@
 # 문서 안내
 
-처음이라면 [사례](https://sj97p.github.io/Shield-Shot-CodeMap/)부터 보세요. 사례마다 기획 의도 → 설계 → 구조 → 만들며 막힌 문제와 해결 순서로 읽힙니다. 아래 문서는 사례를 더 깊게 풀거나, 사례에 담지 못한 부분을 같은 순서로 적은 것입니다.
+처음이라면 [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/)부터 보세요. 칸마다 노린 재미와 문제와 판단, 코드를 볼 수 있습니다. 아래 문서는 그 내용을 더 깊게 풀거나 지도에 담지 못한 부분을 적은 것입니다.
 
 - [전체 구조 — 한 판의 흐름으로 본 여덟 단계](architecture.md)
 - [데모에서 멈춘 지점과 남은 한계](systems/current-status-and-roadmap.md)
@@ -9,7 +9,7 @@
 
 ## 단계별 문서
 
-| 단계 | 사례 | 문서 |
+| 단계 | 문제와 판단 | 문서 |
 |---|---|---|
 | 2 판 고르기 | — | [씬 전환 구조](systems/scene-context-flow.md) |
 | 3 전장 열기 | — | [두 화면에 같은 전장 — 시드 기반 전장 생성](systems/seed-based-arena-generation.md) |

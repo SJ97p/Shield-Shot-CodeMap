@@ -1,6 +1,6 @@
 # 같은 라운드, 다른 전장 — 칸 단위 속성 필드
 
-> 단계: 6 전장이 반응한다 · 사례: [같은 라운드, 다른 전장](https://sj97p.github.io/Shield-Shot-CodeMap/#case=grid-cell) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=reaction)
+> 단계: 6 전장이 반응한다 · 문제와 판단: [같은 라운드, 다른 전장](https://sj97p.github.io/Shield-Shot-CodeMap/#case=grid-cell) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=reaction)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 

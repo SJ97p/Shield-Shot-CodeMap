@@ -1,6 +1,6 @@
 # 전체 구조 — 한 판의 흐름으로 본 여덟 단계
 
-기획은 전부 직접 했고, 구현은 핵심 전투 시스템과 1대1 대전을 맡았습니다. 단계마다 구성 요소와 오가는 값은 [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/)에서, 직접 만든 것만 남긴 지도는 [직접 만든 것만](https://sj97p.github.io/Shield-Shot-CodeMap/#map=mine)에서 볼 수 있습니다.
+기획은 전부 직접 했고, 구현은 핵심 전투 시스템과 1대1 대전을 맡았습니다. 단계마다 구성 요소와 오가는 값, 직접 만든 부분은 [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/)에서 볼 수 있습니다.
 
 ## 의도 — 단계마다 노린 재미
 

@@ -1,6 +1,6 @@
 # 화살의 행동을 바꾸는 증강 — 투사체 행동 조립 구조
 
-> 단계: 5 증강으로 강해지기 · 사례: [화살의 행동을 바꾸는 증강](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=augment)
+> 단계: 5 증강으로 강해지기 · 문제와 판단: [화살의 행동을 바꾸는 증강](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=augment)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 

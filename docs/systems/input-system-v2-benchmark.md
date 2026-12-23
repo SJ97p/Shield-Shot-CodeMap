@@ -1,6 +1,6 @@
 # 양손 조작 V2가 실제로 나은지 — 결정론적 입력 벤치마크
 
-> 단계: 4 막고 쏘기 · 사례: [손이 엇갈려도 흔들리지 않는 양손 조작](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2) · 구조: [Input V1 → V2](input-system-v2-refactoring.md)
+> 단계: 4 막고 쏘기 · 문제와 판단: [손이 엇갈려도 흔들리지 않는 양손 조작](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2) · 구조: [Input V1 → V2](input-system-v2-refactoring.md)
 
 ## 측정 목적
 

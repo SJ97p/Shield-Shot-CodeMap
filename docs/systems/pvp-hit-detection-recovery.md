@@ -1,6 +1,6 @@
 # 맞힌 화살이 확실히 맞은 것으로 — PvP 피격 판정 복구
 
-> 단계: 8 1대1 결투 · 사례: [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=duel)
+> 단계: 8 1대1 결투 · 문제와 판단: [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=duel)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 
