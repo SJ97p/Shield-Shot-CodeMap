@@ -1,6 +1,6 @@
 # 보여 준 경로대로 날아가는 화살 — 조준선과 실제 판정 맞추기
 
-> 축: 3 막고 쏘기 (PvP 포함) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=combat)
+> 단계: 4 막고 쏘기 (PvP 포함) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=combat)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 

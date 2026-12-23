@@ -3,8 +3,10 @@ using UnityEngine;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>두 점 사이를 직선으로 끄는 벤치마크용 포인터 시퀀스를 생성한다.</summary>
     public static class LinearDragBenchmarkSequenceFactory
     {
+        /// <summary>시간과 초당 샘플 수에 맞춰 누르고 직선으로 끌다 떼는 시퀀스를 만든다.</summary>
         public static BenchmarkPointerSequence Create(
             string sequenceId,
             int pointerId,

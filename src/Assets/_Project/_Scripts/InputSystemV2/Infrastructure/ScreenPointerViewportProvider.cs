@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace Shield_Shot.InputSystemV2.Infrastructure
 {
+    /// <summary>현재 화면 크기를 입력 영역으로 제공하고, 크기가 없으면 대체값을 쓴다.</summary>
     public sealed class ScreenPointerViewportProvider
         : IPointerViewportProvider
     {

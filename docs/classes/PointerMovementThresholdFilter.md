@@ -1,6 +1,6 @@
 # PointerMovementThresholdFilter — 손떨림을 입력 경계에서 거르기
 
-> 축: 3 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
+> 단계: 4 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/InputSystemV2/Application/PointerMovementThresholdFilter.cs`
+- `src/Assets/_Project/_Scripts/InputSystemV2/Application/Pointer/PointerMovementThresholdFilter.cs`

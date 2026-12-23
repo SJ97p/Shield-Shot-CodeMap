@@ -1,6 +1,6 @@
 # 같은 라운드, 다른 전장 — 칸 단위 속성 필드
 
-> 축: 5 전장이 반응한다 · 사례: [같은 라운드, 다른 전장](https://sj97p.github.io/Shield-Shot-CodeMap/#case=grid-cell) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=reaction)
+> 단계: 6 전장이 반응한다 · 사례: [같은 라운드, 다른 전장](https://sj97p.github.io/Shield-Shot-CodeMap/#case=grid-cell) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=reaction)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 
@@ -56,7 +56,8 @@ ElementFieldCellData[,] 갱신
 
 ## 코드에서 확인할 수 있는 지점
 
-- `ElementFieldGrid`: 좌표 변환, 칸 데이터, `Paint`/`PaintCircle`, 연결된 물 영역 동결
+- `ElementFieldGrid`: 좌표 변환, 칸 데이터, `Paint`/`PaintCircle`
+- `ElementFieldReactionPainter`: 번지는 반응, 연결된 물 영역 동결
 - `ElementFieldCellData`: 칸별 지형·속성 상태
 - `ElementReactionResolver`: 속성과 지형의 반응 판정
 - `ElementFieldVisualController`: 데이터 변경을 시각 효과로 표현

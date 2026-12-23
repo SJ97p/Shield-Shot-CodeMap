@@ -4,10 +4,12 @@ using Unity.Profiling;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>선택한 입력 버전의 프로파일러 마커 기록기를 만들고 수집하고 해제한다.</summary>
     public sealed class InputProfilerRecorderSession : IDisposable
     {
         private readonly List<MetricRecorder> recorders = new();
 
+        /// <summary>기존 기록기를 해제한 뒤 지정한 버전의 마커 기록을 새로 시작한다.</summary>
         public void Start(BenchmarkInputVersion version, int capacity)
         {
             Dispose();
@@ -32,6 +34,7 @@ namespace Shield_Shot.Performance.InputComparison
             }
         }
 
+        /// <summary>기록을 멈추고 마커별 요약을 돌려준 뒤 기록기를 해제한다.</summary>
         public IReadOnlyList<ProfilerMetricSummary> StopAndCollect()
         {
             var summaries =
@@ -50,6 +53,7 @@ namespace Shield_Shot.Performance.InputComparison
             return summaries;
         }
 
+        /// <summary>열려 있는 기록기를 모두 해제하며, 이후 다시 시작할 수 있다.</summary>
         public void Dispose()
         {
             foreach (MetricRecorder metricRecorder in recorders)

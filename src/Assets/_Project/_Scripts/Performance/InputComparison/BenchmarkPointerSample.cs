@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>화면 크기와 무관한 0에서 1 사이 좌표로 포인터 입력 한 건을 담는다.</summary>
     [Serializable]
     public readonly struct BenchmarkPointerSample
     {
@@ -68,6 +69,7 @@ namespace Shield_Shot.Performance.InputComparison
             TimestampOffset = timestampOffset;
         }
 
+        /// <summary>정규화 좌표를 화면 픽셀 좌표로 바꾸며, 화면 크기가 0 이하면 예외를 던진다.</summary>
         public Vector2 ToScreenPosition(
             Vector2 viewportSize)
         {

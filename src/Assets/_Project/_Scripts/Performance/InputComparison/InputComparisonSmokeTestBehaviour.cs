@@ -6,6 +6,7 @@ using UnityEngine;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>같은 드래그 입력을 V1과 V2에 재생해 성능을 측정하는 단일 실행과 배치 비교를 진행한다.</summary>
     public sealed class InputComparisonSmokeTestBehaviour : MonoBehaviour
     {
         [Header("Control")]
@@ -46,6 +47,7 @@ namespace Shield_Shot.Performance.InputComparison
         private BenchmarkInputVersion activeMeasuredVersion;
         private bool batchIsRunning;
         private bool emitActiveBatchLogs;
+        private bool batchAborted;
 
         public bool IsBatchRunning => batchIsRunning;
         public double DurationSeconds => durationSeconds;
@@ -57,6 +59,7 @@ namespace Shield_Shot.Performance.InputComparison
 
         public event Action<InputComparisonBatchResult>
             BatchComparisonCompleted;
+        public event Action BatchComparisonAborted;
 
         private void OnEnable()
         {
@@ -90,6 +93,7 @@ namespace Shield_Shot.Performance.InputComparison
             recorderSession.Dispose();
         }
 
+        /// <summary>플레이 중 선택한 버전만 한 번 재생해 측정 결과를 로그로 남기며, 실행 중이면 무시한다.</summary>
         [ContextMenu("Run Selected Input Smoke Test")]
         public void RunSelectedInputSmokeTest()
         {
@@ -159,12 +163,14 @@ namespace Shield_Shot.Performance.InputComparison
             }
         }
 
+        /// <summary>진행 로그를 켠 채 V1과 V2 배치 비교를 시작한다.</summary>
         [ContextMenu("Run V1 V2 Batch Comparison")]
         public void RunBatchComparison()
         {
             TryRunBatchComparison(emitProgressLogs: true);
         }
 
+        /// <summary>조건이 맞으면 배치 비교 코루틴을 시작해 true를, 시작할 수 없으면 false를 돌려준다.</summary>
         public bool TryRunBatchComparison(bool emitProgressLogs)
         {
             if (!Application.isPlaying)
@@ -209,6 +215,7 @@ namespace Shield_Shot.Performance.InputComparison
         private IEnumerator RunBatchComparisonCoroutine()
         {
             batchIsRunning = true;
+            batchAborted = false;
 
             BenchmarkInputVersion originalVersion =
                 modeController.SelectedVersion;
@@ -229,9 +236,20 @@ namespace Shield_Shot.Performance.InputComparison
             yield return RunVersionBatch(
                 BenchmarkInputVersion.V1,
                 v1Runs);
-            yield return RunVersionBatch(
-                BenchmarkInputVersion.V2,
-                v2Runs);
+
+            if (!batchAborted)
+            {
+                yield return RunVersionBatch(
+                    BenchmarkInputVersion.V2,
+                    v2Runs);
+            }
+
+            if (batchAborted)
+            {
+                FinishBatch(originalVersion);
+                BatchComparisonAborted?.Invoke();
+                yield break;
+            }
 
             InputComparisonBatchStatistics v1Statistics =
                 InputComparisonBatchStatistics.Create(
@@ -258,12 +276,31 @@ namespace Shield_Shot.Performance.InputComparison
                     this);
             }
 
+            FinishBatch(originalVersion);
+            BatchComparisonCompleted?.Invoke(result);
+        }
+
+        private void FinishBatch(BenchmarkInputVersion originalVersion)
+        {
             modeController.SelectVersion(originalVersion);
             ResumeLiveInput(originalVersion);
 
             batchIsRunning = false;
             batchComparisonCoroutine = null;
-            BatchComparisonCompleted?.Invoke(result);
+        }
+
+        private void AbortBatch(
+            BenchmarkInputVersion version,
+            int runIndex)
+        {
+            batchAborted = true;
+            sequencePlayer.Stop();
+            recorderSession.Dispose();
+            Debug.LogError(
+                $"[Input Batch Comparison] Aborted | Version: {version} | " +
+                $"Run: {runIndex + 1} | " +
+                "The sequence did not play to the end.",
+                this);
         }
 
         private IEnumerator RunVersionBatch(
@@ -294,15 +331,31 @@ namespace Shield_Shot.Performance.InputComparison
                 IBenchmarkPointerInputTarget target =
                     ResolveTarget(version);
 
-                sequencePlayer.Play(
-                    sequence,
-                    target,
-                    ResolveViewportSize());
-                recorderSession.Start(version, recorderCapacity);
+                try
+                {
+                    sequencePlayer.Play(
+                        sequence,
+                        target,
+                        ResolveViewportSize());
+                    recorderSession.Start(version, recorderCapacity);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception, this);
+                    AbortBatch(version, runIndex);
+                    yield break;
+                }
 
                 while (sequencePlayer.IsPlaying)
                 {
                     yield return null;
+                }
+
+                // 끊긴 회차는 측정으로 세지 않고 비교 전체를 멈춘다.
+                if (!sequencePlayer.LastPlaybackCompleted)
+                {
+                    AbortBatch(version, runIndex);
+                    yield break;
                 }
 
                 // Commit the final frame into ProfilerRecorder.

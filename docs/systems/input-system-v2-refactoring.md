@@ -1,6 +1,6 @@
 # 손이 엇갈려도 흔들리지 않는 양손 조작 — Input V1 → V2
 
-> 축: 3 막고 쏘기 · 사례: [손이 엇갈려도 흔들리지 않는 양손 조작](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=combat) · 측정: [결정론적 입력 벤치마크](input-system-v2-benchmark.md)
+> 단계: 4 막고 쏘기 · 사례: [손이 엇갈려도 흔들리지 않는 양손 조작](https://sj97p.github.io/Shield-Shot-CodeMap/#case=input-v1-v2) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=combat) · 측정: [결정론적 입력 벤치마크](input-system-v2-benchmark.md)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 

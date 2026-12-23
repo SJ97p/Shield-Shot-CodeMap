@@ -6,6 +6,7 @@ using Unity.Profiling;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>재생되는 포인터 샘플을 V2 입력 런타임의 외부 입력 경로에 전달한다.</summary>
     public sealed class V2BenchmarkInputAdapter
         : MonoBehaviour,
           IBenchmarkPointerInputTarget
@@ -27,6 +28,7 @@ namespace Shield_Shot.Performance.InputComparison
                 new ProfilerMarker(
                     "Input.V2.CompleteFrame");
 
+        /// <summary>V2를 외부 입력 모드로 바꾸며, 이미 시퀀스가 진행 중이면 예외를 던진다.</summary>
         public void BeginSequence(
             Vector2 viewportSize,
             double startTimestamp)
@@ -67,6 +69,7 @@ namespace Shield_Shot.Performance.InputComparison
             sequenceActive = true;
         }
 
+        /// <summary>샘플을 화면 좌표와 절대 시각으로 바꿔 V2에 넘기며, 시작 전이면 예외를 던진다.</summary>
         public void Receive(
     in BenchmarkPointerSample sample)
         {
@@ -113,6 +116,7 @@ namespace Shield_Shot.Performance.InputComparison
             }
         }
 
+        /// <summary>시퀀스 진행 중이면 V2에 프레임 종료를 알려 모인 입력을 처리하게 한다.</summary>
         public void CompleteFrame()
         {
             if (!sequenceActive)
@@ -132,6 +136,7 @@ namespace Shield_Shot.Performance.InputComparison
             }
         }
 
+        /// <summary>V2 외부 입력을 끝내고 상태를 초기화하며, 실입력은 다시 켜지 않는다.</summary>
         public void EndSequence()
         {
             if (!sequenceActive)
@@ -146,6 +151,7 @@ namespace Shield_Shot.Performance.InputComparison
             startTimestamp = 0d;
         }
 
+        /// <summary>진행 중인 시퀀스를 끝내고 V2의 실제 입력 수집을 다시 켠다.</summary>
         public void ResumeLiveInput()
         {
             if (sequenceActive)

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic; // 💡 HashSet 사용을 위해 추가
+using System.Collections.Generic; // 💡 HashSet 사용을 위해 추가
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
@@ -8,6 +8,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Shield_Shot.InputSystem
 {
+    /// <summary>터치와 마우스 입력을 읽어 UI에서 시작한 것을 거르고 라우터에 전달한다.</summary>
     public class InputProvider : MonoBehaviour
     {
         [Header("Router 참조")]

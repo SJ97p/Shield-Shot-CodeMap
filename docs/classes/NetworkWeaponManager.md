@@ -1,6 +1,6 @@
 # NetworkWeaponManager — 장착한 무기를 상대 화면에도
 
-> 축: 6 1대1 결투 · 시스템 문서: [네트워크 무기·방패 생성](../systems/network-weapon-shield-spawn.md)
+> 단계: 8 1대1 결투 · 시스템 문서: [네트워크 무기·방패 생성](../systems/network-weapon-shield-spawn.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/Network/PvP/NetworkWeaponManager.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Weapon/NetworkWeaponManager.cs`

@@ -1,6 +1,6 @@
 # InputSystemV2RuntimeBehaviour — 입력 단계들을 조립하는 곳
 
-> 축: 3 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
+> 단계: 4 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
 
 ## 맡은 일
 

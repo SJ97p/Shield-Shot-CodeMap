@@ -1,9 +1,11 @@
+using System.Collections.Generic;
 using Shield_Shot.GameplayCore.Field;
 using Shield_Shot.GameplayCore.Monster.Movement;
 using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Weapon.Projectile
 {
+    /// <summary>투사체 비행 중 속성 칠하기, 재질 교체, 바람 가속과 가속 중 넉백을 처리한다.</summary>
     public class FieldPaintMovementBehavior : IMovementBehavior
     {
         private readonly ElementPaintContext _paintContext;
@@ -27,6 +29,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             _radius = Mathf.Max(0f, radius);
         }
 
+        /// <summary>현재 위치의 칸이나 원 범위를 지정한 속성으로 칠한다.</summary>
         public void UpdateMovement(Transform projectileTransform, ref Vector3 velocity, float deltaTime)
         {
             if (projectileTransform == null ||
@@ -59,6 +62,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             _replaceAllMaterialSlots = replaceAllMaterialSlots;
         }
 
+        /// <summary>투사체 재질을 한 번만 교체하며 속도는 바꾸지 않는다.</summary>
         public void UpdateMovement(Transform projectileTransform, ref Vector3 velocity, float deltaTime)
         {
             if (_applied || _material == null || projectileTransform == null)
@@ -77,7 +81,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         }
     }
 
-    public sealed class WindFieldProjectileBoostBehavior : IMovementBehavior
+    public sealed class WindFieldProjectileBoostBehavior : IMovementBehavior, ICopyableMovementBehavior
     {
         private readonly float _boostDuration;
         private readonly float _speedMultiplier;
@@ -94,6 +98,21 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             _speedMultiplier = Mathf.Max(1f, baseSpeedMultiplier + speedMultiplierPerLevel * (safeLevel - 1));
         }
 
+        private WindFieldProjectileBoostBehavior(WindFieldProjectileBoostBehavior source)
+        {
+            _boostDuration = source._boostDuration;
+            _speedMultiplier = source._speedMultiplier;
+            _remainingBoostTime = source._remainingBoostTime;
+            _appliedMultiplier = source._appliedMultiplier;
+        }
+
+        /// <summary>남은 가속 시간과 적용된 배율이 같은 별도 복사본을 만든다.</summary>
+        public IMovementBehavior CreateCopy()
+        {
+            return new WindFieldProjectileBoostBehavior(this);
+        }
+
+        /// <summary>바람 칸을 지나면 속도를 높이고, 벗어난 뒤 지속 시간이 끝나면 되돌린다.</summary>
         public void UpdateMovement(Transform projectileTransform, ref Vector3 velocity, float deltaTime)
         {
             if (projectileTransform == null || velocity.sqrMagnitude <= 0.0001f)
@@ -128,7 +147,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         }
     }
 
-    public sealed class WindBoostKnockbackHitBehavior : IHitBehavior
+    public sealed class WindBoostKnockbackHitBehavior : IHitBehavior, IMovementLinkedHitBehavior
     {
         private readonly WindFieldProjectileBoostBehavior _boostBehavior;
         private readonly float _knockbackSpeed;
@@ -142,6 +161,26 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             _knockbackDuration = Mathf.Max(0f, knockbackDuration);
         }
 
+        private WindBoostKnockbackHitBehavior(WindBoostKnockbackHitBehavior source, WindFieldProjectileBoostBehavior boostBehavior)
+        {
+            _boostBehavior = boostBehavior;
+            _knockbackSpeed = source._knockbackSpeed;
+            _knockbackDuration = source._knockbackDuration;
+        }
+
+        /// <summary>자식 투사체의 바람 가속을 보고 밀어낼지 정하는 복사본을 만든다.</summary>
+        public IHitBehavior CreateCopy(IReadOnlyDictionary<IMovementBehavior, IMovementBehavior> copiedMovements)
+        {
+            WindFieldProjectileBoostBehavior copiedBoost =
+                _boostBehavior != null &&
+                copiedMovements.TryGetValue(_boostBehavior, out IMovementBehavior copied)
+                    ? copied as WindFieldProjectileBoostBehavior
+                    : _boostBehavior;
+
+            return new WindBoostKnockbackHitBehavior(this, copiedBoost);
+        }
+
+        /// <summary>바람 가속 중에 맞은 이동 가능한 대상을 진행 방향으로 밀어낸다.</summary>
         public void OnHit(ProjectileBase projectile, Collider targetInfo)
         {
             if (projectile == null ||

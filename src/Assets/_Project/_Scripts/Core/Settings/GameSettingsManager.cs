@@ -5,6 +5,7 @@ using System;
 
 namespace Shield_Shot.Settings
 {
+    /// <summary>입력, 소리, 화면 설정을 보관하고 저장된 값을 불러오거나 저장한다.</summary>
     public class GameSettingsManager : PersistentSingleton<GameSettingsManager>
     {
         [SerializeField] private InputSettings inputSettings = new InputSettings();
@@ -17,7 +18,7 @@ namespace Shield_Shot.Settings
 
         private const string InputIsInvertedKey = "Input_IsInverted";
 
-        // �ܺο��� �� �ý����� �ڱ� ���ø� �� ���� �� �ֵ��� ������Ƽ ����
+        // 외부에서 각 시스템이 자기 세팅만 쏙 빼갈 수 있도록 프로퍼티 제공
         public InputSettings Input => inputSettings;
         public SoundSettings Sound => soundSettings;
         public ScreenSettings Screen => screenSettings;
@@ -43,6 +44,7 @@ namespace Shield_Shot.Settings
             soundSettings.uiVolume = PlayerPrefs.GetFloat("UI_Volume", soundSettings.uiVolume);
         }
 
+        /// <summary>분할 방식과 비율, 반전 여부가 바뀌었을 때만 PlayerPrefs에 쓰고 변경 이벤트를 알린다.</summary>
         public void SetInputLayout(
     SplitMode splitMode,
     float splitRatio,
@@ -147,6 +149,7 @@ namespace Shield_Shot.Settings
                     return fallback;
             }
         }
+        /// <summary>PlayerPrefs에 써 둔 설정을 디스크에 즉시 저장한다.</summary>
         public void SaveInputSettings()
         {
             PlayerPrefs.Save();

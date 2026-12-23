@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shield & Shot — 기획 의도에서 구현까지</title>
-  <link rel="stylesheet" href="style.css?v=20261208-design1" />
+  <link rel="stylesheet" href="style.css?v=20261223-plan2" />
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.6/dist/mermaid.min.js"></script>
 </head>
 <body>
@@ -14,35 +14,66 @@
       <h1>Shield & Shot</h1>
       <p class="project-context">왼손 방패로 막고 오른손으로 조준해 몬스터 웨이브를 막는 모바일 디펜스 슈팅 · <a href="https://github.com/SJ97p/Shield-Shot-CodeMap#readme" target="_blank" rel="noreferrer">게임 소개는 README에서 보기 →</a></p>
     </div>
-    <nav class="toplinks" aria-label="CodeMap navigation and external links">
-      <button class="app-nav is-active" type="button" data-app-view="cases">내가 맡은 파트</button>
+    <nav class="toplinks" aria-label="화면 이동과 외부 링크">
+      <button class="app-nav is-active" type="button" data-app-view="cases">기획 지도</button>
       <a href="https://youtube.com/shorts/PGad_509g0w" target="_blank" rel="noreferrer">게임 소개 영상</a>
       <a href="https://youtu.be/p6IyCVZkcaY" target="_blank" rel="noreferrer">포트폴리오 영상</a>
       <a href="https://drive.google.com/file/d/1q5mbOxxHbdVrnt2BMmELpDCsiamxqY8V/view?usp=sharing" target="_blank" rel="noopener noreferrer">빌드 파일 다운로드</a>
       <a href="https://github.com/SJ97p/Shield-Shot-CodeMap" target="_blank" rel="noreferrer">GitHub</a>
-      <button id="theme-toggle" type="button" title="Toggle theme">Black</button>
+      <button id="theme-toggle" type="button" title="화면 밝기 바꾸기">어둡게</button>
     </nav>
   </header>
 
   <section id="case-hub" class="case-hub" aria-labelledby="case-hub-title">
     <div class="case-hub-intro">
-      <p class="eyebrow">기획 전체 중 내가 구현한 파트</p>
-      <h2 id="case-hub-title">게임 흐름 순서로 본 내가 맡은 파트</h2>
-      <p>판마다 바뀌는 전장을 보고, 왼손으로 막고 오른손으로 쏘며, 웨이브마다 고른 증강으로 화살을 바꿔 공략합니다. 파트마다 이 요소를 어떻게 만들면 재밌을지 기획한 내용, 구현, 만들며 생긴 문제를 어떻게 판단해 풀었는지, 그 결과를 순서대로 읽고, 코드는 그 아래에서 확인할 수 있습니다.</p>
+      <div>
+        <p class="eyebrow">기획 지도</p>
+        <h2 id="case-hub-title">한 판의 흐름으로 본 Shield &amp; Shot</h2>
+        <p>같은 라운드를 다시 해도 매번 다른 전투가 되게 하는 것이 기획의 중심입니다. 무기를 얻고 1대1로 겨루기까지를 여덟 단계로 나눴습니다. 단계를 누르면 무엇으로 이루어졌고 어떤 값이 오가는지, 어떤 코드로 만들었는지 볼 수 있습니다.</p>
+      </div>
+      <div id="hub-media"></div>
     </div>
-    <div id="case-card-list" class="case-card-list"></div>
-    <div class="case-hub-links">
-      <span class="case-hub-appendix">부록</span>
-      <button type="button" class="text-link-button" data-app-view="systems">전체 시스템 지도 →</button>
-      <button type="button" class="text-link-button" data-app-view="code">전체 코드 →</button>
-      <a class="text-link-button" href="https://github.com/SJ97p/Shield-Shot-CodeMap/blob/main/docs/initial-design.md" target="_blank" rel="noreferrer">개발 전 설계 다이어그램 →</a>
-    </div>
+    <div id="plan-map"></div>
+
+    <section class="hub-section" aria-labelledby="hub-parts-title">
+      <h2 id="hub-parts-title">직접 만든 네 파트</h2>
+      <p>어떤 재미를 노렸고, 어떻게 만들었고, 만들며 생긴 문제를 어떻게 판단해 풀었는지 적었습니다.</p>
+      <div id="case-card-list" class="case-card-list"></div>
+    </section>
+
+    <section class="hub-section" aria-labelledby="hub-code-title">
+      <h2 id="hub-code-title">코드 구성</h2>
+      <p>폴더 하나가 기능 영역 하나입니다. 화면은 전투를 알지만 전투는 화면을 모르도록 한 방향으로만 참조하고, 거꾸로 알릴 일은 이벤트나 인터페이스로 전합니다.</p>
+      <ol class="dep-row">
+        <li><strong>Scenes · UI</strong><span>씬 준비, 로비·전투·결과 화면</span></li>
+        <li><strong>Network</strong><span>매칭, 1대1 대전</span></li>
+        <li><strong>GameplayCore</strong><span>무기·투사체·증강·전장·몬스터</span></li>
+        <li><strong>DataManagement</strong><span>소지품·뽑기·상점, 표 데이터</span></li>
+        <li><strong>Backend</strong><span>로그인, 서버 저장</span></li>
+      </ol>
+      <p class="dep-note">양손 입력을 해석하는 <code>InputSystemV2</code>는 <code>GameplayCore</code>의 무기와 방패를 움직입니다. 서버 저장 데이터를 담은 <code>BackendGameData</code> 하나만 아직 <code>DataManagement</code>를 거꾸로 참조합니다.</p>
+      <table class="dep-table">
+        <thead><tr><th scope="col">거꾸로 알리는 일</th><th scope="col">방법</th></tr></thead>
+        <tbody>
+          <tr><td>화살이 대전 상대를 맞힘</td><td><code>GameplayCore</code>의 <code>IProjectileHitTarget</code>을 <code>PvpWeaponHitTarget</code>이 구현합니다</td></tr>
+          <tr><td>증강 선택을 마침</td><td><code>AugmentPopupUI.SelectionDecided</code>를 <code>PvpAugmentSelectionBridge</code>가 받습니다</td></tr>
+          <tr><td>승패와 보스 체력 표시</td><td><code>StageResultView</code>와 <code>BossHealthView</code>를 <code>UI</code>가 구현합니다</td></tr>
+          <tr><td>재화·웨이브·체력 변화</td><td><code>Core</code>의 <code>UIEventBus</code>를 <code>UI</code>가 받습니다</td></tr>
+        </tbody>
+      </table>
+      <div class="case-hub-links">
+        <button type="button" class="text-link-button" data-app-view="code">전체 코드 →</button>
+        <a class="text-link-button" href="https://github.com/SJ97p/Shield-Shot-CodeMap/blob/main/docs/initial-design.md" target="_blank" rel="noreferrer">개발 전 설계 다이어그램 →</a>
+      </div>
+    </section>
   </section>
+
+  <section id="stage-view" class="stage-view" aria-label="단계" hidden></section>
 
   <main id="layout" class="layout">
     <aside class="sidebar">
       <div class="panel-head">
-        <h2>Explorer</h2>
+        <h2>탐색기</h2>
         <label class="explorer-search" for="explorer-search">
           <span class="sr-only">파트·코드 검색</span>
           <input id="explorer-search" type="search" placeholder="파트·코드 검색..." autocomplete="off" />
@@ -53,19 +84,18 @@
 
     <section class="main-panel">
       <nav id="appendix-bar" class="appendix-bar" aria-label="부록 위치" hidden></nav>
-      <section id="system-map" class="system-map" aria-label="전체 시스템 지도" hidden></section>
       <section id="case-detail" class="case-detail" hidden></section>
       <div class="panel-head graph-head">
         <div>
-          <h2 id="node-title">Overview</h2>
+          <h2 id="node-title">전체 구조</h2>
           <p id="node-summary"></p>
         </div>
         <div class="graph-tools">
-          <button id="nav-back" class="back-button" type="button" title="Go back" disabled>Back</button>
-          <div class="zoom-controls" aria-label="Graph zoom controls">
-            <button id="zoom-out" type="button" title="Zoom out">-</button>
-            <button id="zoom-reset" type="button" title="Reset zoom">100%</button>
-            <button id="zoom-in" type="button" title="Zoom in">+</button>
+          <button id="nav-back" class="back-button" type="button" title="이전 코드로" disabled>뒤로</button>
+          <div class="zoom-controls" aria-label="그림 크기 조절">
+            <button id="zoom-out" type="button" title="작게">-</button>
+            <button id="zoom-reset" type="button" title="원래 크기">100%</button>
+            <button id="zoom-in" type="button" title="크게">+</button>
           </div>
         </div>
       </div>
@@ -122,29 +152,30 @@
       </section>
     </section>
 
-    <div id="code-resizer" class="code-resizer" role="separator" aria-label="Code Preview 너비 조절" aria-orientation="vertical" tabindex="0" title="드래그하여 너비 조절 · 더블 클릭하여 초기화"></div>
+    <div id="code-resizer" class="code-resizer" role="separator" aria-label="코드 보기 너비 조절" aria-orientation="vertical" tabindex="0" title="드래그하여 너비 조절 · 더블 클릭하여 초기화"></div>
 
     <aside id="code-panel" class="code-panel">
       <div class="panel-head">
         <div>
-          <h2>Code Preview</h2>
+          <h2>코드 보기</h2>
           <p id="code-path"></p>
         </div>
       </div>
       <div id="code-actions" class="code-actions"></div>
-      <pre id="code-preview" class="code-preview"><code>왼쪽 Explorer 또는 그래프 노드에서 시스템/클래스를 선택하세요.</code></pre>
+      <pre id="code-preview" class="code-preview"><code>왼쪽 탐색기 또는 그래프 노드에서 시스템/클래스를 선택하세요.</code></pre>
     </aside>
   </main>
 
   <dialog id="media-modal" class="media-modal">
-    <button id="modal-close" class="modal-close" type="button">Close</button>
+    <button id="modal-close" class="modal-close" type="button">닫기</button>
     <img id="modal-image" alt="" />
     <video id="modal-video" controls muted loop playsinline preload="none" hidden></video>
     <p id="modal-caption"></p>
   </dialog>
 
-  <script src="app.js?v=20261208-design1"></script>
-  <script src="input-v2-source-cache.js?v=20261205-parts11"></script>
-  <script src="input-v2.js?v=20261205-parts11"></script>
+  <script src="plan-map.js?v=20261223-plan2"></script>
+  <script src="app.js?v=20261223-plan2"></script>
+  <script src="input-v2-source-cache.js?v=20261223-plan2"></script>
+  <script src="input-v2.js?v=20261223-plan2"></script>
 </body>
 </html>

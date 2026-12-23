@@ -1,32 +1,25 @@
-# 전체 구조 — 한 판의 순서로 본 여섯 축
+# 전체 구조 — 한 판의 흐름으로 본 여덟 단계
 
-기획은 전부 직접 했고, 구현은 핵심 전투 시스템과 1대1 대전을 맡았습니다. 이 문서는 [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#systems)를 글로 옮긴 것입니다. 직접 맡은 부분만 모은 지도는 [내가 맡은 부분](https://sj97p.github.io/Shield-Shot-CodeMap/#map=mine)에 있습니다.
+기획은 전부 직접 했고, 구현은 핵심 전투 시스템과 1대1 대전을 맡았습니다. 단계마다 구성 요소와 오가는 값은 [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/)에서, 직접 만든 것만 남긴 지도는 [직접 만든 것만](https://sj97p.github.io/Shield-Shot-CodeMap/#map=mine)에서 볼 수 있습니다.
 
-## 의도 — 어떤 경험을 주고 싶었나
+## 의도 — 단계마다 노린 재미
 
-같은 라운드를 다시 해도 매번 다른 경험이 되게 하는 것이 기획의 중심이었습니다. 그 아래 다섯 가지 기획 축(DES)을 두었습니다.
+같은 라운드를 다시 해도 매번 다른 경험이 되게 하는 것이 기획의 중심이었습니다.
 
-| 축 | 주고 싶었던 경험 |
-|---|---|
-| DES-01 | 같은 라운드, 다른 전투 |
-| DES-02 | 결투사 같은 양손 조작 |
-| DES-03 | 화살의 행동을 바꾸는 증강 |
-| DES-04 | 상대 화살은 막고 내 화살은 맞히는 결투 |
-| DES-05 | 뽑은 무기가 전투 방식을 바꾼다 |
+| 단계 | 노린 재미 | 직접 구현한 부분 | 문서 |
+|---|---|---|---|
+| 1 무기 얻기 | 뽑은 무기의 속성·스킬과 방패의 방어 능력이 전투 방식을 바꿉니다. | 없음(기획만, 구현은 팀원) | — |
+| 2 판 고르기 | 로비에서 스토리 스테이지나 무한 모드를 골라 전투로 들어갑니다. | 씬 전환 구조(뼈대) | [씬 전환 구조](systems/scene-context-flow.md) |
+| 3 전장 열기 | 판마다 지형·물웅덩이·벽과 몬스터 배치가 달라져 전략을 세우게 합니다. | 랜덤 필드 생성 | [시드 기반 전장 생성](systems/seed-based-arena-generation.md) |
+| 4 막고 쏘기 | 왼손으로 막고 오른손으로 조준해, 세운 전략대로 움직입니다. | 양손 입력 V1 → V2, 조준 기준(팀원 코드를 고침) | [Input V1 → V2](systems/input-system-v2-refactoring.md) · [입력 벤치마크](systems/input-system-v2-benchmark.md) · [조준선과 실제 판정](systems/projectile-aim-prediction.md) |
+| 5 증강으로 강해지기 | 웨이브를 버티며 고른 증강과 무기·속성을 조합해 적을 쓸어버립니다. | 증강·투사체 행동 구조, 화살 효과 7종, 증강 선택 UI(뼈대) | [투사체 행동 조립 구조](systems/projectile-behavior-augment-injection.md) |
+| 6 전장이 반응한다 | 불·바람·얼음 화살이 지형과 반응해 전장과 상태 이상을 바꿉니다. | 속성 필드 반응, 상태이상, 상태·필드 VFX 연결 | [칸 단위 속성 필드](systems/element-field-grid.md) |
+| 7 웨이브 버티기 | 웨이브를 모두 막으면 이기고 체력이 다하면 집니다. | 없음(기획만, 구현은 팀원) | — |
+| 8 1대1 결투 | 증강과 무기에 따라 상대를 다르게 공략하고, 상대 화살은 막고 내 화살은 맞힙니다. | 1대1 매칭, 네트워크 전투 | [PvP 화살 동기화](systems/pvp-network-projectile-sync.md) · [피격 판정 복구](systems/pvp-hit-detection-recovery.md) · [무기·방패 생성](systems/network-weapon-shield-spawn.md) · [복구 회고](systems/pvp-network-recovery-postmortem.md) |
 
-## 설계 — 한 판의 순서로 나눈 여섯 축
+모든 단계의 기반인 설정·사운드도 직접 만들었습니다(사운드의 게임 적용은 팀원).
 
-| 순서 | 축 | 기획 축 | 직접 구현한 부분 | 문서 |
-|---|---|---|---|---|
-| 1 | 무기 얻기 | DES-05 | 없음(기획만, 구현은 팀원) | — |
-| 2 | 전장 열기 | DES-01 | 랜덤 필드 생성 | [시드 기반 전장 생성](systems/seed-based-arena-generation.md) |
-| 3 | 막고 쏘기 | DES-02 | 양손 입력 V1 → V2 | [Input V1 → V2](systems/input-system-v2-refactoring.md) · [입력 벤치마크](systems/input-system-v2-benchmark.md) · [조준선과 실제 판정](systems/projectile-aim-prediction.md) |
-| 4 | 증강으로 강해지기 | DES-03 | 증강·투사체 행동 구조, 화살 효과 7종, 증강 선택 UI(뼈대) | [투사체 행동 조립 구조](systems/projectile-behavior-augment-injection.md) |
-| 5 | 전장이 반응한다 | DES-01·05 | 속성 필드 반응, 상태이상, 상태·필드 VFX 연결 | [칸 단위 속성 필드](systems/element-field-grid.md) |
-| 6 | 1대1 결투 | DES-04 | 1대1 매칭, 네트워크 전투 | [PvP 화살 동기화](systems/pvp-network-projectile-sync.md) · [피격 판정 복구](systems/pvp-hit-detection-recovery.md) · [무기·방패 생성](systems/network-weapon-shield-spawn.md) · [복구 회고](systems/pvp-network-recovery-postmortem.md) |
-| 기반 | 씬 전환·설정 | — | 씬 전환 구조(뼈대), 설정·사운드 | [씬 전환 구조](systems/scene-context-flow.md) |
-
-## 구조 — 축 사이의 연결
+## 구조 — 단계 사이의 연결
 
 직접 만든 부분 사이의 연결입니다. 모든 선은 코드에서 확인했습니다.
 
@@ -60,4 +53,4 @@ flowchart LR
 
 ## 데모에서 남은 한계
 
-[데모에서 멈춘 지점과 남은 한계](systems/current-status-and-roadmap.md)에 축별로 정리했습니다.
+[데모에서 멈춘 지점과 남은 한계](systems/current-status-and-roadmap.md)에 단계별로 정리했습니다.

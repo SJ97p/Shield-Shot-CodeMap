@@ -10,6 +10,7 @@ using UnityEngine;
 
 namespace Shield_Shot.InputSystemV2.Integration
 {
+    /// <summary>공격 입력을 현재 무기의 조준, 충전, 발사 호출로 바꿔 전달한다.</summary>
     public sealed class WeaponAttackInputAdapter
         : MonoBehaviour, IAttackInputSink
     {
@@ -20,6 +21,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             activeInputs =
                 new Dictionary<PointerKey, ActiveWeaponInput>(2);
 
+        /// <summary>포인터별로 시작 때의 무기를 기억해 조준과 충전을 적용하고, 발사하거나 취소한다.</summary>
         public void Receive(
             in AttackInputSample sample)
         {
@@ -44,6 +46,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             }
         }
 
+        /// <summary>진행 중인 모든 입력의 무기를 비활성화하고 기록을 비운다.</summary>
         public void ResetInput()
         {
             foreach (KeyValuePair<PointerKey, ActiveWeaponInput> entry
@@ -69,8 +72,8 @@ namespace Shield_Shot.InputSystemV2.Integration
                 ActiveWeaponInput activeInput = entry.Value;
                 WeaponBase weapon = activeInput.Weapon;
 
-                if (weapon == null ||
-                    weapon.Type != WeaponType.Rifle)
+                if (IsSwappedOut(weapon) ||
+                    !activeInput.UsesStayHandling)
                 {
                     continue;
                 }
@@ -122,6 +125,11 @@ namespace Shield_Shot.InputSystemV2.Integration
                 sample.Pointer,
                 activeInput);
 
+            if (activeInput.UsesStayHandling)
+            {
+                return;
+            }
+
             weapon.ApplyAttackInputState(
                 sample.AimVector,
                 sample.ChargeRatio);
@@ -137,11 +145,22 @@ namespace Shield_Shot.InputSystemV2.Integration
                 return;
             }
 
+            if (IsSwappedOut(activeInput.Weapon))
+            {
+                activeInputs.Remove(sample.Pointer);
+                return;
+            }
+
+            activeInput.UpdateState(in sample);
+
+            if (activeInput.UsesStayHandling)
+            {
+                return;
+            }
+
             activeInput.Weapon.ApplyAttackInputState(
                 sample.AimVector,
                 sample.ChargeRatio);
-
-            activeInput.UpdateState(in sample);
         }
 
         private void Release(
@@ -160,7 +179,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             WeaponBase weapon =
                 activeInput.Weapon;
 
-            if (weapon == null)
+            if (IsSwappedOut(weapon))
             {
                 return;
             }
@@ -197,6 +216,14 @@ namespace Shield_Shot.InputSystemV2.Integration
 
             activeInputs.Remove(pointer);
             activeInput.Weapon?.Deactivate();
+        }
+
+        // 누르는 사이 교체된 무기는 교체할 때 이미 해제됐으므로 남은 입력을 받지 않는다.
+        private static bool IsSwappedOut(
+            WeaponBase weapon)
+        {
+            return weapon == null ||
+                   !weapon.isActiveAndEnabled;
         }
 
         private static InputContext CreateLegacyReleaseContext(
@@ -262,6 +289,14 @@ namespace Shield_Shot.InputSystemV2.Integration
         private sealed class ActiveWeaponInput
         {
             public WeaponBase Weapon { get; }
+
+            // 누르는 동안의 발사·충전을 무기가 HandleInputStay에서 직접 정하는 종류다.
+            // V2 충전값까지 함께 적용하면 조준선과 충전값을 두 곳이 번갈아 덮는다.
+            public bool UsesStayHandling =>
+                Weapon.Type is WeaponType.Rifle
+                    or WeaponType.Sniper
+                    or WeaponType.Laser;
+
             public double StartTimestamp { get; }
             public Vector2 AimVector { get; private set; }
             public float ChargeRatio { get; private set; }

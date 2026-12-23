@@ -1,6 +1,6 @@
 # 병합 뒤 깨진 결투를 설계 방향대로 되살리기 — PvP 복구 회고
 
-> 축: 6 1대1 결투 · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=duel)
+> 단계: 8 1대1 결투 · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=duel)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 

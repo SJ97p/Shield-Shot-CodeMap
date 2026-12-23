@@ -5,6 +5,7 @@ using UnityEngine.EventSystems;
 
 namespace Shield_Shot.InputSystemV2.Infrastructure
 {
+    /// <summary>UI 등 EventSystem에 잡히는 위치에서 시작한 입력을 막을지 판단한다.</summary>
     public sealed class EventSystemPointerStartBlockPolicy
         : IPointerStartBlockPolicy
     {
@@ -21,6 +22,7 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
                     initialRaycastCapacity);
         }
 
+        /// <summary>시작 위치의 레이캐스트에 무언가 잡히면 true를, EventSystem이 없으면 false를 준다.</summary>
         public bool ShouldBlock(
             in PointerSample beganSample)
         {

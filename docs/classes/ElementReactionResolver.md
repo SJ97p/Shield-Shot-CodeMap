@@ -1,6 +1,6 @@
 # ElementReactionResolver — 속성끼리 만났을 때의 반응 규칙
 
-> 축: 5 전장이 반응한다 · 시스템 문서: [칸 단위 속성 필드](../systems/element-field-grid.md)
+> 단계: 6 전장이 반응한다 · 시스템 문서: [칸 단위 속성 필드](../systems/element-field-grid.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/GameplayCore/Field/ElementReactionResolver.cs`
+- `src/Assets/_Project/_Scripts/GameplayCore/Field/Element/ElementReactionResolver.cs`

@@ -1,6 +1,6 @@
 # NetworkProjectileActor — 두 화면에서 같은 화살과 같은 피격 연출
 
-> 축: 6 1대1 결투 · 시스템 문서: [PvP 화살 동기화](../systems/pvp-network-projectile-sync.md)
+> 단계: 8 1대1 결투 · 시스템 문서: [PvP 화살 동기화](../systems/pvp-network-projectile-sync.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/Network/PvP/NetworkProjectileActor.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Projectile/NetworkProjectileActor.cs`

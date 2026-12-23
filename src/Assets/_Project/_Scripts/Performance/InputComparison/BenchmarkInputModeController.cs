@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>ì…ë ¥ V1ê³¼ V2 ì¤‘ ì„ íƒí•œ ëŸ°íƒ€ì„ í•˜ë‚˜ë§Œ ì¼œì§€ë„ë¡ ê´€ë¦¬í•œë‹¤.</summary>
     [DefaultExecutionOrder(-10000)]
     public sealed class BenchmarkInputModeController
         : MonoBehaviour
@@ -33,6 +34,7 @@ namespace Shield_Shot.Performance.InputComparison
             ApplySelectedVersion();
         }
 
+        /// <summary>ë‘ ì…ë ¥ì„ ëª¨ë‘ ê»ë‹¤ê°€ ì„ íƒí•œ ë²„ì „ë§Œ ì¼œë©°, ì°¸ì¡°ê°€ ë¹ ì§€ë©´ ì˜¤ë¥˜ë§Œ ë‚¨ê¸´ë‹¤.</summary>
         [ContextMenu("Apply Selected Input Version")]
         public void ApplySelectedVersion()
         {
@@ -42,10 +44,10 @@ namespace Shield_Shot.Performance.InputComparison
             }
 
             /*
-             * ¹İµå½Ã ¾çÂÊÀ» ¸ÕÀú ²ö´Ù.
+             * ë°˜ë“œì‹œ ì–‘ìª½ì„ ë¨¼ì € ëˆë‹¤.
              *
-             * ±âÁ¸ °æ·Î¿¡ È°¼º ÀÔ·ÂÀÌ ÀÖ´Ù¸é ºñÈ°¼ºÈ­ °úÁ¤¿¡¼­
-             * °¡´ÉÇÑ »óÅÂ Á¤¸®°¡ ¸ÕÀú ¼öÇàµÈ´Ù.
+             * ê¸°ì¡´ ê²½ë¡œì— í™œì„± ì…ë ¥ì´ ìˆë‹¤ë©´ ë¹„í™œì„±í™” ê³¼ì •ì—ì„œ
+             * ê°€ëŠ¥í•œ ìƒíƒœ ì •ë¦¬ê°€ ë¨¼ì € ìˆ˜í–‰ëœë‹¤.
              */
             inputSystemV1.enabled = false;
             inputSystemV2.enabled = false;
@@ -68,6 +70,7 @@ namespace Shield_Shot.Performance.InputComparison
             }
         }
 
+        /// <summary>ì„ íƒ ë²„ì „ì„ ë°”ê¿” ì ìš©í•˜ë©°, ì´ë¯¸ ê°™ì€ ìƒíƒœë¡œ ì ìš©ë¼ ìˆìœ¼ë©´ ì•„ë¬´ê²ƒë„ í•˜ì§€ ì•ŠëŠ”ë‹¤.</summary>
         public void SelectVersion(
             BenchmarkInputVersion version)
         {

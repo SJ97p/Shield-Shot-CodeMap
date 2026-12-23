@@ -1,6 +1,6 @@
 # PvpMatchStateController — 한 판의 결투 흐름
 
-> 축: 6 1대1 결투 · 시스템 문서: [PvP 복구 회고](../systems/pvp-network-recovery-postmortem.md)
+> 단계: 8 1대1 결투 · 시스템 문서: [PvP 복구 회고](../systems/pvp-network-recovery-postmortem.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@ PvP 매치의 카운트다운, 전투, 라운드 종료, 증강 선택, 점수, 
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/Network/PvP/PvpMatchStateController.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Match/PvpMatchStateController.cs`

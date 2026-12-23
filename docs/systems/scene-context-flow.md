@@ -1,6 +1,6 @@
 # 로비에서 전투, 다시 로비로 — 씬 전환 구조
 
-> 축: 기반 (모든 축을 받치는 뼈대) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=base)
+> 단계: 2 판 고르기 · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=select/sceneFlow)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 

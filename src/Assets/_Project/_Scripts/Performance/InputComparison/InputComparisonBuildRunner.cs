@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>빌드에서 입력 비교를 자동 실행하고 프레임 설정 적용과 결과 저장을 맡는다.</summary>
     public sealed class InputComparisonBuildRunner : MonoBehaviour
     {
         [SerializeField]
@@ -47,6 +48,8 @@ namespace Shield_Shot.Performance.InputComparison
             {
                 smokeTest.BatchComparisonCompleted +=
                     HandleBatchComparisonCompleted;
+                smokeTest.BatchComparisonAborted +=
+                    HandleBatchComparisonAborted;
             }
 
             startupCoroutine =
@@ -59,6 +62,8 @@ namespace Shield_Shot.Performance.InputComparison
             {
                 smokeTest.BatchComparisonCompleted -=
                     HandleBatchComparisonCompleted;
+                smokeTest.BatchComparisonAborted -=
+                    HandleBatchComparisonAborted;
             }
 
             if (startupCoroutine != null)
@@ -168,6 +173,14 @@ namespace Shield_Shot.Performance.InputComparison
             {
                 RestoreFramePacing();
             }
+        }
+
+        private void HandleBatchComparisonAborted()
+        {
+            Debug.LogError(
+                "[Input Build Benchmark] Aborted | No result was written.",
+                this);
+            RestoreFramePacing();
         }
 
         private void ApplyBenchmarkFramePacing()

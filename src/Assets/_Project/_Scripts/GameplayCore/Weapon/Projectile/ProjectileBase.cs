@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using Shield_Shot.GameplayCore.Weapon.Projectile;
 using UnityEngine;
-using Shield_Shot.GameplayCore.Network.Pvp;
 using Shield_Shot.InputSystem.Data;
 using Shield_Shot.Core;
 
 namespace Shield_Shot.GameplayCore.Weapon.Projectile
 {
+    /// <summary>투사체의 이동, 충돌, 적중 행동을 실행하고 수명과 풀 반환을 관리한다.</summary>
     public class ProjectileBase : MonoBehaviour, IPoolable
     {
         [Header("Collision Detection")]
@@ -53,11 +53,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         private bool _isReleased;
         private bool _loggedNoCastHit;
         private readonly HashSet<int> _hitTargetIds = new HashSet<int>();
-        private readonly Dictionary<Renderer, Material[]> _originalMaterialsByRenderer = new Dictionary<Renderer, Material[]>();
-        private Renderer[] _cachedRenderers;
-        private Material _currentOverrideMaterial;
-        private bool _currentOverrideReplacesAllMaterialSlots;
-        private bool _hasMaterialOverride;
+        private readonly ProjectileMaterialOverride _materialOverride = new ProjectileMaterialOverride();
 
         public Vector3 Velocity
         {
@@ -283,15 +279,14 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         {
             if (targetInfo != null)
             {
-                PvpWeaponHitTarget hitTarget = targetInfo.GetComponentInParent<PvpWeaponHitTarget>();
-                NetworkProjectileIdentity projectileIdentity = GetComponent<NetworkProjectileIdentity>();
+                IProjectileHitTarget hitTarget = targetInfo.GetComponentInParent<IProjectileHitTarget>();
                 Debug.Log(
-                    $"[ProjectileBase] ExecuteHit candidate. Projectile: {name}, TargetCollider: {targetInfo.name}, Layer: {LayerMask.LayerToName(targetInfo.gameObject.layer)}({targetInfo.gameObject.layer}), HasPvpHitTarget: {hitTarget != null}, ProjectileOwner: {projectileIdentity?.Owner}, ProjectileSide: {projectileIdentity?.OwnerSide}");
+                    $"[ProjectileBase] ExecuteHit candidate. Projectile: {name}, TargetCollider: {targetInfo.name}, Layer: {LayerMask.LayerToName(targetInfo.gameObject.layer)}({targetInfo.gameObject.layer}), HasHitTarget: {hitTarget != null}");
 
-                if (hitTarget != null && !hitTarget.CanBeHitBy(projectileIdentity))
+                if (hitTarget != null && !hitTarget.CanBeHitBy(this))
                 {
                     Debug.Log(
-                        $"[ProjectileBase] ExecuteHit rejected by PvpWeaponHitTarget.CanBeHitBy. Projectile: {name}, TargetCollider: {targetInfo.name}");
+                        $"[ProjectileBase] ExecuteHit rejected by IProjectileHitTarget.CanBeHitBy. Projectile: {name}, TargetCollider: {targetInfo.name}");
                     return false;
                 }
 
@@ -305,11 +300,10 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
                 if (hitTarget != null)
                 {
-                    hitTarget.NotifyHit(projectileIdentity, this, targetInfo);
+                    hitTarget.NotifyHit(this, targetInfo);
                 }
             }
 
-            bool canSurviveHit = HasHitSurvivalBehavior();
             _hitBuffer.Clear();
             for (int i = 0; i < _hitBehaviors.Count; i++)
             {
@@ -323,7 +317,8 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
             HitExecuted?.Invoke(this, targetInfo);
 
-            if (!canSurviveHit && !_isReleased)
+            // 적중 행동이 모두 끝난 뒤에 돌려보내야 뒤 순서의 행동이 맞은 위치를 쓸 수 있다.
+            if (!CanSurviveHit() && !_isReleased)
             {
                 ReleaseOrDestroy();
             }
@@ -331,17 +326,23 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             return true;
         }
 
-        private bool HasHitSurvivalBehavior()
+        private bool CanSurviveHit()
         {
+            bool hasSurvivalBehavior = false;
             for (int i = 0; i < _hitBehaviors.Count; i++)
             {
-                if (_hitBehaviors[i].Behavior is IProjectileHitSurvivalBehavior)
+                if (_hitBehaviors[i].Behavior is IProjectileHitSurvivalBehavior survivalBehavior)
                 {
-                    return true;
+                    if (!survivalBehavior.CanSurviveHit)
+                    {
+                        return false;
+                    }
+
+                    hasSurvivalBehavior = true;
                 }
             }
 
-            return false;
+            return hasSurvivalBehavior;
         }
 
         #endregion
@@ -352,8 +353,18 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         {
             if (targetProjectile == null) return;
 
+            var copiedMovements = new Dictionary<IMovementBehavior, IMovementBehavior>(_movementBehaviors.Count);
             for (int i = 0; i < _movementBehaviors.Count; i++)
-                targetProjectile.AddMovementBehavior(_movementBehaviors[i].Behavior, _movementBehaviors[i].Priority);
+            {
+                IMovementBehavior behavior = _movementBehaviors[i].Behavior;
+                if (behavior is ICopyableMovementBehavior copyableBehavior)
+                {
+                    behavior = copyableBehavior.CreateCopy();
+                }
+
+                copiedMovements[_movementBehaviors[i].Behavior] = behavior;
+                targetProjectile.AddMovementBehavior(behavior, _movementBehaviors[i].Priority);
+            }
 
             for (int i = 0; i < _collisionBehaviors.Count; i++)
             {
@@ -378,17 +389,15 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
                 {
                     behavior = copyableBehavior.CreateCopy();
                 }
+                else if (behavior is IMovementLinkedHitBehavior linkedBehavior)
+                {
+                    behavior = linkedBehavior.CreateCopy(copiedMovements);
+                }
 
                 targetProjectile.AddHitBehavior(behavior, _hitBehaviors[i].Priority);
             }
 
-            if (_currentOverrideMaterial != null)
-            {
-                targetProjectile.ApplyMaterialOverride(
-                    _currentOverrideMaterial,
-                    _currentOverrideReplacesAllMaterialSlots
-                );
-            }
+            _materialOverride.CopyTo(targetProjectile);
         }
 
         private static bool ShouldExcludeCollisionBehavior(ICollisionBehavior behavior, System.Type[] excludedTypes)
@@ -456,82 +465,16 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             transform.localScale = Vector3.one;
         }
 
+        /// <summary>투사체의 재질을 바꾸고 원래 재질을 기억한다.</summary>
         public void ApplyMaterialOverride(Material material, bool replaceAllMaterialSlots = true)
         {
-            RestoreMaterialOverride();
-
-            if (material == null)
-            {
-                return;
-            }
-
-            Renderer[] renderers = GetProjectileRenderers();
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Renderer targetRenderer = renderers[i];
-                if (targetRenderer == null)
-                {
-                    continue;
-                }
-
-                Material[] originalMaterials = targetRenderer.sharedMaterials;
-                if (originalMaterials == null || originalMaterials.Length == 0)
-                {
-                    continue;
-                }
-
-                _originalMaterialsByRenderer[targetRenderer] = originalMaterials;
-
-                Material[] overrideMaterials = new Material[originalMaterials.Length];
-                for (int materialIndex = 0; materialIndex < overrideMaterials.Length; materialIndex++)
-                {
-                    overrideMaterials[materialIndex] = replaceAllMaterialSlots
-                        ? material
-                        : originalMaterials[materialIndex];
-                }
-
-                if (!replaceAllMaterialSlots)
-                {
-                    overrideMaterials[0] = material;
-                }
-
-                targetRenderer.sharedMaterials = overrideMaterials;
-            }
-
-            _hasMaterialOverride = _originalMaterialsByRenderer.Count > 0;
-            _currentOverrideMaterial = _hasMaterialOverride ? material : null;
-            _currentOverrideReplacesAllMaterialSlots = replaceAllMaterialSlots;
+            _materialOverride.Apply(gameObject, material, replaceAllMaterialSlots);
         }
 
+        /// <summary>바꾼 재질을 원래대로 되돌린다.</summary>
         public void RestoreMaterialOverride()
         {
-            if (!_hasMaterialOverride)
-            {
-                return;
-            }
-
-            foreach (var pair in _originalMaterialsByRenderer)
-            {
-                Renderer targetRenderer = pair.Key;
-                if (targetRenderer != null)
-                {
-                    targetRenderer.sharedMaterials = pair.Value;
-                }
-            }
-
-            _originalMaterialsByRenderer.Clear();
-            _currentOverrideMaterial = null;
-            _hasMaterialOverride = false;
-        }
-
-        private Renderer[] GetProjectileRenderers()
-        {
-            if (_cachedRenderers == null || _cachedRenderers.Length == 0)
-            {
-                _cachedRenderers = GetComponentsInChildren<Renderer>(true);
-            }
-
-            return _cachedRenderers;
+            _materialOverride.Restore();
         }
 
         public void ReleaseOrDestroy()

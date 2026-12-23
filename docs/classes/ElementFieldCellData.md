@@ -1,6 +1,6 @@
 # ElementFieldCellData — 칸 하나의 지형과 속성 상태
 
-> 축: 5 전장이 반응한다 · 시스템 문서: [칸 단위 속성 필드](../systems/element-field-grid.md)
+> 단계: 6 전장이 반응한다 · 시스템 문서: [칸 단위 속성 필드](../systems/element-field-grid.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/GameplayCore/Field/ElementFieldCellData.cs`
+- `src/Assets/_Project/_Scripts/GameplayCore/Field/Element/ElementFieldCellData.cs`

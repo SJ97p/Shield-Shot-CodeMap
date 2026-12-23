@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Shield_Shot.InputSystem.Data;
 using Shield_Shot.Settings;
 using UnityEngine;
@@ -9,6 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Shield_Shot.InputSystem
 {
+    /// <summary>화면 분할 설정에 따라 각 손가락을 공격 또는 방어 분석기에 배정한다.</summary>
     public class TouchRouter : MonoBehaviour
     {
         [SerializeField] private GestureAnalyzer attackAnalyzer;
@@ -17,6 +18,7 @@ namespace Shield_Shot.InputSystem
         private Dictionary<int, InputZone> fingerRoutingTable = new Dictionary<int, InputZone>();
 
         // 매개변수 타입도 자동으로 신형 TouchPhase로 인식됩니다.
+        /// <summary>시작한 위치로 영역을 정해 뗄 때까지 같은 분석기에 전달하며, 설정 관리자가 없으면 무시한다.</summary>
         public void ProcessTouch(int fingerId, Vector2 touchPos, TouchPhase phase)
         {
             if (GameSettingsManager.Instance == null) return;
@@ -90,6 +92,7 @@ namespace Shield_Shot.InputSystem
                 fingerRoutingTable.Remove(fingerId);
             }
         }
+        /// <summary>두 분석기의 추적과 손가락 배정 기록을 모두 초기화한다.</summary>
         public void ResetRouting(
     bool notifyCancellation = true)
         {

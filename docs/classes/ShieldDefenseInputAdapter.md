@@ -1,6 +1,6 @@
 # ShieldDefenseInputAdapter — 방어 입력을 방패 회전으로
 
-> 축: 3 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
+> 단계: 4 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
 
 ## 맡은 일
 

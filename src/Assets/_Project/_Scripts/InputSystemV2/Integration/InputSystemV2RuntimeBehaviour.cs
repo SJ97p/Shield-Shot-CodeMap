@@ -9,6 +9,7 @@ using Unity.Profiling;
 
 namespace Shield_Shot.InputSystemV2.Integration
 {
+    /// <summary>V2 입력 처리 흐름을 조립해 무기와 방패에 연결하고 그 수명을 관리한다.</summary>
     [RequireComponent(typeof(UnityPointerInputDriver))]
     public sealed class InputSystemV2RuntimeBehaviour
         : MonoBehaviour
@@ -125,8 +126,8 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void OnDisable()
         {
             /*
-             * Driver�� ���� ���� Ȱ�� �Է��� Canceled�� ���޵ȴ�.
-             * �� ���� �� ����� ���� ���¸� �ʱ�ȭ�Ѵ�.
+             * Driver를 먼저 끄면 활성 입력이 Canceled로 전달된다.
+             * 그 이후 각 모듈의 내부 상태를 초기화한다.
              */
             if (driver != null &&
                 driver.enabled)
@@ -138,6 +139,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             externalInputActive = false;
         }
 
+        /// <summary>필터, 라우터, 제스처 상태를 비우고 무기와 방패에 걸린 입력을 해제한다.</summary>
         [ContextMenu("Reset Input System V2 Runtime")]
         public void ResetRuntime()
         {
@@ -298,6 +300,7 @@ namespace Shield_Shot.InputSystemV2.Integration
 
             IsConfigured = true;
         }
+        /// <summary>실제 입력 수집을 멈추고 초기화한 뒤 외부 샘플을 받는 상태로 바꾼다.</summary>
         public void BeginExternalInput()
         {
             if (!IsConfigured ||
@@ -308,9 +311,9 @@ namespace Shield_Shot.InputSystemV2.Integration
             }
 
             /*
-             * ���� Unity �Է� ������ �ߴ��Ѵ�.
-             * Runtime Behaviour�� Ȱ�� ���·� ����
-             * AttackGestureInterpreter.Tick()�� ��� �����Ѵ�.
+             * 실제 Unity 입력 수집만 중단한다.
+             * Runtime Behaviour는 활성 상태로 남아
+             * AttackGestureInterpreter.Tick()을 계속 수행한다.
              */
             if (driver != null &&
                 driver.enabled)
@@ -322,6 +325,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             externalInputActive = true;
         }
 
+        /// <summary>외부 샘플 하나를 처리 흐름에 넣으며, 외부 입력 상태가 아니면 예외를 던진다.</summary>
         public void SubmitExternalSample(
             in PointerSample sample)
         {
@@ -335,6 +339,7 @@ namespace Shield_Shot.InputSystemV2.Integration
                 in sample);
         }
 
+        /// <summary>외부 입력의 프레임을 마감해 보류된 이동을 내보내며, 외부 상태가 아니면 예외를 던진다.</summary>
         public void CompleteExternalFrame()
         {
             if (!externalInputActive)
@@ -346,6 +351,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             runtimePipeline.CompleteFrame();
         }
 
+        /// <summary>보류분을 처리하고 초기화해 외부 입력을 끝내며, 실제 입력은 다시 켜지 않는다.</summary>
         public void EndExternalInput()
         {
             if (!externalInputActive)
@@ -359,6 +365,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             externalInputActive = false;
         }
 
+        /// <summary>외부 입력 상태를 끝내고 실제 입력 수집을 다시 켠다.</summary>
         public void ResumeLiveInput()
         {
             EndExternalInput();
@@ -369,19 +376,20 @@ namespace Shield_Shot.InputSystemV2.Integration
             }
         }
 
+        /// <summary>분할 배치를 인스펙터 값에 저장하고, 조립된 상태면 이후 입력 판정에 반영한다.</summary>
         public void ApplyCombatLayout(
     in CombatInputLayout layout)
         {
             /*
-             * Inspector�� ���� �����Ϳ��� ���� ���밪�� �����.
+             * Inspector와 저장 데이터에도 현재 적용값을 남긴다.
              */
             splitDirection = layout.SplitDirection;
             splitRatio = layout.SplitRatio;
             isInverted = layout.IsInverted;
 
             /*
-             * Awake ������ ȣ��ƴٸ� serialized field�� �����Ѵ�.
-             * ���� BuildPipeline���� �ش� ������ Provider�� �����ȴ�.
+             * Awake 이전에 호출됐다면 serialized field만 변경한다.
+             * 이후 BuildPipeline에서 해당 값으로 Provider가 생성된다.
              */
             runtimeLayoutProvider?.Apply(
                 in layout);

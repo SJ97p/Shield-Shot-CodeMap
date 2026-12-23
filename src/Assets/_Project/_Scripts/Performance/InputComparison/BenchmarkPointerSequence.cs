@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>시간 순서와 터치 단계가 올바른지 검증된 포인터 샘플 묶음을 보관한다.</summary>
     public sealed class BenchmarkPointerSequence
     {
         private readonly BenchmarkPointerSample[] samples;

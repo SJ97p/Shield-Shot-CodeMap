@@ -1,4 +1,4 @@
-﻿using Shield_Shot.Audio;
+using Shield_Shot.Audio;
 using Shield_Shot.DataManagement.InventorySystem;
 using Shield_Shot.GameplayCore.Render;
 using Shield_Shot.GameplayCore.Weapon.Aim;

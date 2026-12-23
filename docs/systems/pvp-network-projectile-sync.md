@@ -1,6 +1,6 @@
 # 상대 화면에서도 같은 증강 화살 — PvP 화살 동기화
 
-> 축: 6 1대1 결투 · 사례: [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=duel)
+> 단계: 8 1대1 결투 · 사례: [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=duel)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 
@@ -15,16 +15,17 @@
 
 혼자 할 때의 화살은 `ProjectileShooter`가 만들고 `ProjectileBase.Update`에서 직접 움직입니다. PvP 화살은 Photon Fusion의 네트워크 오브젝트 흐름을 따라 StateAuthority에서 생성되고 `NetworkProjectileActor.FixedUpdateNetwork`에서 움직입니다.
 
-그래서 네트워크 발사는 `NetworkProjectileFireHandler`가 맡고, 선택한 증강은 데이터(ScriptableObject) 참조 대신 증강 코드·레벨만 담은 `PvpProjectileAugmentPayload`로 바꿔 보냅니다. 받는 쪽에서는 `ProjectileBehaviorRegistry`가 코드로 행동을 복구해, 혼자 할 때와 같은 증강 구조로 화살에 다시 붙입니다.
+그래서 네트워크 발사는 `NetworkProjectileFireHandler`가 맡고, 선택한 증강은 데이터(ScriptableObject) 참조 대신 증강 코드·레벨만 담은 `PvpProjectileAugmentPayload`로 바꿔 보냅니다. 화살을 생성하는 쪽에서는 `NetworkProjectileAugmentApplier`가 `ProjectileBehaviorRegistry`에서 코드에 맞는 행동을 찾아, 혼자 할 때와 같은 증강 구조로 화살에 다시 붙입니다.
 
 ```mermaid
 flowchart TD
-    Input[InputAuthority 발사] --> RPC[RPC_RequestFire]
+    Input[InputAuthority 발사] --> Payload[PvpProjectileAugmentPayload]
+    Payload --> RPC[RPC_RequestFire]
     RPC --> Spawn[StateAuthority Runner.Spawn]
     Spawn --> Projectile[ProjectileBase]
-    Spawn --> Payload[PvpProjectileAugmentPayload]
-    Payload --> Registry[ProjectileBehaviorRegistry]
-    Registry --> Inject[행동 복구·조립]
+    Spawn --> Applier[NetworkProjectileAugmentApplier]
+    Registry[ProjectileBehaviorRegistry] -->|코드로 행동 조회| Applier
+    Applier -->|행동을 붙임| Projectile
     Projectile --> Actor[NetworkProjectileActor]
     Actor --> Hit[피격·충돌 사건]
     Hit --> VFX[RPC 연출·피해 숫자]
@@ -44,5 +45,5 @@ flowchart TD
 ## 코드에서 확인할 수 있는 지점
 
 - `NetworkProjectileFireHandler`: 발사 요청, 증강 묶음 생성, 화살 생성
-- `PvpProjectileAugmentPayload`, `ProjectileBehaviorRegistry`: 증강 전송과 복구
+- `PvpProjectileAugmentPayload`, `ProjectileBehaviorRegistry`, `NetworkProjectileAugmentApplier`: 증강 전송, 행동 조회, 화살에 적용
 - `NetworkProjectileActor`: 네트워크 화살 이동과 피격·연출 사건

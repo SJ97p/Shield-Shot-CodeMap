@@ -11,6 +11,7 @@ using InputTouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Shield_Shot.InputSystemV2.Infrastructure
 {
+    /// <summary>Unity의 터치와 마우스 상태를 포인터 샘플로 바꿔 내보낸다.</summary>
     public sealed class UnityPointerSource : ICancelablePointerSource
     {
         private readonly Dictionary<PointerKey, Vector2>
@@ -19,6 +20,7 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
         private const int MousePointerId = 0;
         private const float MouseMovementEpsilonSquared = 0.01f;
 
+        /// <summary>활성 터치가 있으면 터치만, 없으면 마우스 왼쪽 버튼 상태를 샘플로 보낸다.</summary>
         public void Collect(IPointerSampleSink sink)
         {
             if (sink == null)
@@ -76,7 +78,7 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
                         screenPosition: touch.screenPosition,
                         timestamp: timestamp);
 
-                sink.Receive(in sample);
+                Deliver(in sample, sink);
             }
         }
 
@@ -91,13 +93,34 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
                 return;
             }
 
+            bool wasPressed = mouse.leftButton.wasPressedThisFrame;
+            bool wasReleased = mouse.leftButton.wasReleasedThisFrame;
+
+            if (wasPressed && wasReleased)
+            {
+                // 한 프레임에 둘 다 일어났으면, 지금 눌려 있는지로 순서를 가린다.
+                bool pressedAgain = mouse.leftButton.isPressed;
+
+                DeliverMouse(
+                    mouse,
+                    pressedAgain ? PointerPhase.Ended : PointerPhase.Began,
+                    timestamp,
+                    sink);
+                DeliverMouse(
+                    mouse,
+                    pressedAgain ? PointerPhase.Began : PointerPhase.Ended,
+                    timestamp,
+                    sink);
+                return;
+            }
+
             PointerPhase phase;
 
-            if (mouse.leftButton.wasPressedThisFrame)
+            if (wasPressed)
             {
                 phase = PointerPhase.Began;
             }
-            else if (mouse.leftButton.wasReleasedThisFrame)
+            else if (wasReleased)
             {
                 phase = PointerPhase.Ended;
             }
@@ -118,6 +141,15 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
                 return;
             }
 
+            DeliverMouse(mouse, phase, timestamp, sink);
+        }
+
+        private void DeliverMouse(
+            Mouse mouse,
+            PointerPhase phase,
+            double timestamp,
+            IPointerSampleSink sink)
+        {
             PointerSample sample =
                 new PointerSample(
                     pointerId: MousePointerId,
@@ -153,6 +185,7 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
             sink.Receive(in sample);
         }
 
+        /// <summary>기록해 둔 눌린 포인터의 취소 샘플을 보내고 비운다.</summary>
         public void CancelActivePointers(
     IPointerSampleSink sink,
     double timestamp)

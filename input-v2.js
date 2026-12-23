@@ -10,7 +10,7 @@ Object.assign(nodes, {
     evidence: [],
     code: [
       code("InputSystemV2/Integration/InputSystemV2RuntimeBehaviour.cs", "BuildPipeline", ["Awake", "BuildPipeline", "ApplyCombatLayout", "ResetRuntime"]),
-      code("InputSystemV2/Application/CombatPointerRouter.cs", "Receive", ["Receive", "Reset"]),
+      code("InputSystemV2/Application/Combat/CombatPointerRouter.cs", "Receive", ["Receive", "Reset"]),
     ],
     graph: `flowchart LR
       source["Unity Pointer Source"] --> filters["Start / Threshold Filters"]
@@ -144,7 +144,7 @@ Object.assign(nodes, {
     final: "마지막 허용 위치로 이동을 거르고 시작·종료·취소는 보존합니다.",
     next: "데모에서는 거리로 걸렀고, 기기 DPI별 기준은 남았습니다.",
     classes: ["PointerMoveCoalescingSink", "CombatPointerRouter"], evidence: [],
-    code: [code("InputSystemV2/Application/PointerMovementThresholdFilter.cs", "Accept", ["Accept", "Reset"])],
+    code: [code("InputSystemV2/Application/Pointer/PointerMovementThresholdFilter.cs", "Accept", ["Accept", "Reset"])],
     members: [
       { sig: "-float minimumDistanceSquared", desc: "이동량을 제곱 거리로 비교해 작은 포인터 흔들림을 걸러낼 기준입니다." },
       { sig: "+Accept(sample) bool", desc: "포인터 단계에 따라 입력 수락 여부를 정하고 이동은 거리 기준으로 걸러냅니다." },
@@ -162,7 +162,7 @@ Object.assign(nodes, {
     final: "시작·종료는 즉시 넘기고, 마지막 이동은 그 직전이나 CompleteFrame에 넘깁니다.",
     next: "데모에서는 로컬 이동을 병합했고, 네트워크 상태 병합은 남았습니다.",
     classes: ["CombatPointerRouter"], evidence: [],
-    code: [code("InputSystemV2/Application/PointerMoveCoalescingSink.cs", "CompleteFrame", ["Receive", "CompleteFrame", "Reset"])],
+    code: [code("InputSystemV2/Application/Pointer/PointerMoveCoalescingSink.cs", "CompleteFrame", ["Receive", "CompleteFrame", "Reset"])],
     members: [
       { sig: "-IPointerSampleSink next", desc: "한 프레임에 모은 포인터 이동과 시작·종료 같은 입력을 전달할 다음 처리 단계입니다." },
       { sig: "+Receive(sample)", desc: "이동은 포인터별 최신 값으로 덮어쓰고 다른 단계는 대기 중인 이동부터 전달합니다." },
@@ -181,7 +181,7 @@ Object.assign(nodes, {
     final: "ICombatInputChannelResolver에 영역 판정을 맡기고 활성 입력의 역할만 추적합니다.",
     next: "데모에서는 공격·방어를 나눴고, 추가 행동 영역은 남았습니다.",
     classes: ["PointerGestureTracker", "AttackGestureInterpreter", "DefenseGestureInterpreter"], evidence: [],
-    code: [code("InputSystemV2/Application/CombatPointerRouter.cs", "Receive", ["Receive", "Reset"])],
+    code: [code("InputSystemV2/Application/Combat/CombatPointerRouter.cs", "Receive", ["Receive", "Reset"])],
     members: [
       { sig: "-IPointerSampleSink attackSink", desc: "공격 영역에서 시작한 포인터 조작이 전달되는 입력 처리 경로입니다." },
       { sig: "-IPointerSampleSink defenseSink", desc: "방어 영역에서 시작한 포인터 조작이 전달되는 입력 처리 경로입니다." },
@@ -200,7 +200,7 @@ Object.assign(nodes, {
     final: "시작·변경·완료·취소를 만들고 조작 의미는 각 해석기에 맡깁니다.",
     next: "데모에서는 손가락별로 추적했고, 여러 손가락을 묶는 제스처는 남았습니다.",
     classes: ["AttackGestureInterpreter", "DefenseGestureInterpreter"], evidence: [],
-    code: [code("InputSystemV2/Application/PointerGestureTracker.cs", "Receive", ["Receive", "Reset"])],
+    code: [code("InputSystemV2/Application/Gesture/PointerGestureTracker.cs", "Receive", ["Receive", "Reset"])],
     members: [
       { sig: "-IPointerGestureSink next", desc: "포인터 입력을 변환한 시작·변경·완료·취소 조작이 전달되는 다음 단계입니다." },
       { sig: "+Receive(sample)", desc: "포인터 입력 단계를 판별해 조작 추적을 시작하거나 변경하고 종료 또는 취소합니다." },
@@ -220,7 +220,7 @@ Object.assign(nodes, {
     final: "IInputClock과 AttackChargeSettings로 AttackInputSample을 출력합니다.",
     next: "데모에서는 시간으로 차징했고, 빠른 드래그의 차징 해제는 남았습니다.",
     classes: ["WeaponAttackInputAdapter"], evidence: [],
-    code: [code("InputSystemV2/Application/AttackGestureInterpreter.cs", "Receive", ["Receive", "Tick", "Reset"])],
+    code: [code("InputSystemV2/Application/Combat/AttackGestureInterpreter.cs", "Receive", ["Receive", "Tick", "Reset"])],
     members: [
       { sig: "+Receive(gesture)", desc: "포인터 조작 단계에 따라 공격 조준을 시작하거나 갱신하고 해제 또는 취소를 처리합니다." },
       { sig: "+Tick()", desc: "포인터가 움직이지 않아도 시간을 기준으로 차징을 갱신하고 필요한 상태를 전달합니다." },
@@ -239,7 +239,7 @@ Object.assign(nodes, {
     final: "DefenseInputSample을 보내고 궤도 회전은 연결 단계에 맡깁니다.",
     next: "데모에서는 방어 방향을 해석했고, 감도·급변 제어는 남았습니다.",
     classes: ["ShieldDefenseInputAdapter"], evidence: [],
-    code: [code("InputSystemV2/Application/DefenseGestureInterpreter.cs", "Receive", ["Receive"])],
+    code: [code("InputSystemV2/Application/Combat/DefenseGestureInterpreter.cs", "Receive", ["Receive"])],
     members: [
       { sig: "-IDefenseInputSink next", desc: "방어를 시작하고 방향을 적용하거나 종료하도록 방어 명령을 전달할 다음 단계입니다." },
       { sig: "+DefenseGestureInterpreter(next)", desc: "변환한 방어 명령을 받을 다음 처리 단계를 연결합니다." },
@@ -413,7 +413,7 @@ Object.assign(nodes, {
     intent: "평균에 가려지는 비용 급증과 반복 편차도 봅니다.", issue: "10회에서 P95를 단순 인덱스로 고르면 최댓값과 같을 수 있습니다.",
     final: "정렬된 실행 결과에서 선형 보간으로 P95를 구합니다.", next: "데모에서는 반복 통계를 냈고, 신뢰구간은 남았습니다.",
     classes: ["InputProfilerRecorderSession", "InputComparisonBuildRunner"], evidence: [],
-    code: [code("Performance/InputComparison/InputComparisonBatchStatistics.cs", "Create", ["Create"])],
+    code: [code("Performance/InputComparison/Results/InputComparisonBatchStatistics.cs", "Create", ["Create"])],
     members: [
       { sig: "+Create(version, runs) InputComparisonBatchStatistics", desc: "반복 측정 결과를 모아 구간별 통계와 각 실행의 구간 합계 통계를 계산합니다." },
       { sig: "+double AverageMarkerTotalMilliseconds", desc: "같은 입력 버전에서 실행별로 합산한 구간 시간의 평균을 밀리초로 보관합니다." },

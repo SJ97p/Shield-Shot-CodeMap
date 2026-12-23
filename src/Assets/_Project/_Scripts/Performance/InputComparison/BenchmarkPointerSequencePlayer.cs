@@ -4,6 +4,7 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>포인터 시퀀스를 기록된 시각에 맞춰 여러 프레임에 걸쳐 입력 대상에게 재생한다.</summary>
     public sealed class BenchmarkPointerSequencePlayer
         : MonoBehaviour
     {
@@ -16,6 +17,13 @@ namespace Shield_Shot.Performance.InputComparison
         private int nextSampleIndex;
 
         public bool IsPlaying
+        {
+            get;
+            private set;
+        }
+
+        // 마지막 재생이 끝까지 갔으면 true, 예외나 Stop으로 끊겼으면 false다.
+        public bool LastPlaybackCompleted
         {
             get;
             private set;
@@ -48,6 +56,7 @@ namespace Shield_Shot.Performance.InputComparison
         public event Action<BenchmarkPointerSequence>
             SequenceCompleted;
 
+        /// <summary>대상의 시퀀스를 시작하고 다음 프레임부터 재생하며, 이미 재생 중이면 예외를 던진다.</summary>
         public void Play(
             BenchmarkPointerSequence sequence,
             IBenchmarkPointerInputTarget target,
@@ -79,6 +88,7 @@ namespace Shield_Shot.Performance.InputComparison
                 InputState.currentTime;
 
             nextSampleIndex = 0;
+            LastPlaybackCompleted = false;
 
             this.target.BeginSequence(
                 viewportSize,
@@ -87,6 +97,7 @@ namespace Shield_Shot.Performance.InputComparison
             IsPlaying = true;
         }
 
+        /// <summary>재생 중이면 대상의 시퀀스를 끝내고 멈추며, 완료 이벤트는 내지 않는다.</summary>
         public void Stop()
         {
             if (!IsPlaying)
@@ -153,11 +164,11 @@ namespace Shield_Shot.Performance.InputComparison
             }
 
             /*
-             * �̹� Unity Frame�� ���� ��� Sample��
-             * ������ �� ������ ���Ḧ �˸���.
+             * 이번 Unity Frame에 들어온 모든 Sample을
+             * 전달한 후 프레임 종료를 알린다.
              *
-             * V1: ���� �۾� ����
-             * V2: ���� �������� Moved Sample ���� �� ����
+             * V1: 수행 작업 없음
+             * V2: 같은 프레임의 Moved Sample 병합 후 전달
              */
             target.CompleteFrame();
 
@@ -183,6 +194,7 @@ namespace Shield_Shot.Performance.InputComparison
             finally
             {
                 IsPlaying = false;
+                LastPlaybackCompleted = notifyCompletion;
 
                 sequence = null;
                 target = null;

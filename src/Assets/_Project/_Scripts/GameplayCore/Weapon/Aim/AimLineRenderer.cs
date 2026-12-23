@@ -5,6 +5,7 @@ using System.Collections.Generic;
 
 namespace Shield_Shot.GameplayCore.Weapon.Aim
 {
+    /// <summary>무기의 조준선을 켜고 끄며 예측 경로를 LineRenderer로 그린다.</summary>
     [RequireComponent(typeof(LineRenderer))]
     public class AimLineRenderer : MonoBehaviour
     {
@@ -48,7 +49,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
         #region 내부 참조
         private LineRenderer lineRenderer;
         private WeaponBase currentWeapon;
-        private readonly List<Vector3> _pointsBuffer = new List<Vector3>();
+        private readonly AimBouncePath _bouncePath = new AimBouncePath();
         private Vector3[] _positionsArrayBuffer = System.Array.Empty<Vector3>();
 
         public float MaxLineDistance => maxLineDistance;
@@ -111,19 +112,22 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
             Vector3 worldDir = AimDirectionUtility.ToWorldXZ(aimDirection);
             if (worldDir == Vector3.zero) return;
 
-            int currentMaxBounce = CalculateDynamicBounceCount();
+            int currentMaxBounce = AimBounceCount.Calculate(
+                currentWeapon, reflectBehaviorSO, defaultBounceCount, bounceCountPerLevel, enableDebugLogging);
             float castRadius = ResolveCastRadius();
             Vector3 predictionOrigin = ResolvePredictionOrigin(origin, worldDir);
 
             float totalDistance = Mathf.Lerp(minLineDistance, maxLineDistance, chargeRatio);
-            CalculateBouncePoints(predictionOrigin, worldDir, totalDistance, currentMaxBounce, castRadius);
+            List<Vector3> points = _bouncePath.Calculate(
+                predictionOrigin, worldDir, totalDistance, currentMaxBounce, castRadius,
+                wallLayerMask, bounceCornerInset);
 
             // 포인트 개수가 이전 프레임과 같으면 배열을 재사용한다 (조준 중 대부분의 프레임이 여기 해당)
-            if (_positionsArrayBuffer.Length != _pointsBuffer.Count)
+            if (_positionsArrayBuffer.Length != points.Count)
             {
-                _positionsArrayBuffer = new Vector3[_pointsBuffer.Count];
+                _positionsArrayBuffer = new Vector3[points.Count];
             }
-            _pointsBuffer.CopyTo(_positionsArrayBuffer);
+            points.CopyTo(_positionsArrayBuffer);
 
             lineRenderer.positionCount = _positionsArrayBuffer.Length;
             lineRenderer.SetPositions(_positionsArrayBuffer);
@@ -142,39 +146,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
         #endregion
 
         #region 내부 메서드
-        private int CalculateDynamicBounceCount()
-        {
-            if (!TryGetPlayerStatus(out PlayerStatus playerStatus))
-            {
-                if (enableDebugLogging)
-                {
-                    Debug.Log(
-                        "[AimLineDebug] PlayerStatus 못 찾음 → " +
-                        "defaultBounceCount 사용");
-                }
-
-                return defaultBounceCount;
-            }
-
-            int index = playerStatus.CurrentBehaviors.FindIndex(IsReflectBehavior);
-            int level = index >= 0 ? playerStatus.CurrentBehaviors[index].Level : 0;
-
-            if (enableDebugLogging)
-            {
-                Debug.Log(
-                    $"[AimLineDebug] PlayerStatus: {playerStatus.name}, " +
-                    $"ReflectFound: {index >= 0}, " +
-                    $"Level: {level}, " +
-                    $"최종 BounceCount: " +
-                    $"{defaultBounceCount + level * bounceCountPerLevel}");
-            }
-
-            if (index >= 0)
-                return defaultBounceCount + (index >= 0 ? playerStatus.CurrentBehaviors[index].Level * bounceCountPerLevel : 0);
-
-            return defaultBounceCount;
-        }
-
         private float ResolveCastRadius()
         {
             float radius = fallbackCastRadius;
@@ -208,121 +179,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
                 : safeRadius;
         }
 
-        // 인자값 맨 끝에 bounceCount를 동적으로 받도록 수정
-        private bool TryGetPlayerStatus(out PlayerStatus playerStatus)
-        {
-            playerStatus = null;
-
-            if (currentWeapon != null && currentWeapon.TryGetComponent(out playerStatus))
-            {
-                return true;
-            }
-
-            return LocalPlayerStatusContext.TryGet(out playerStatus);
-        }
-
-        private bool IsReflectBehavior(ActiveBehavior behavior)
-        {
-            ProjectileBehaviorSO behaviorSO = behavior.BehaviorSO;
-            if (behaviorSO == null)
-            {
-                return false;
-            }
-
-            if (reflectBehaviorSO != null &&
-                string.Equals(behaviorSO.BehaviorID, reflectBehaviorSO.BehaviorID, System.StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            string id = string.IsNullOrWhiteSpace(behaviorSO.BehaviorID)
-                ? string.Empty
-                : behaviorSO.BehaviorID.Trim();
-            string typeName = behaviorSO.GetType().Name;
-
-            return id == "1" ||
-                   string.Equals(id, "StandardReflect", System.StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(id, "RandomReflect", System.StringComparison.OrdinalIgnoreCase) ||
-                   typeName.IndexOf("StandardReflect", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   typeName.IndexOf("RandomReflect", System.StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        private void CalculateBouncePoints(
-    Vector3 origin,
-    Vector3 direction,
-    float remainingDistance,
-    int bounceCount,
-    float castRadius)
-        {
-            _pointsBuffer.Clear();
-            _pointsBuffer.Add(origin);
-
-            var curOrigin = origin;
-            var curDir = direction;
-            int remainingBounceCount = Mathf.Max(0, bounceCount);
-            bool stoppedByWall = false;
-
-            while (remainingDistance > 0f)
-            {
-                if (TryCastPrediction(curOrigin, curDir, remainingDistance, castRadius, out RaycastHit hit))
-                {
-                    Vector3 incomingDir = curDir;
-                    remainingDistance -= Mathf.Max(hit.distance, 0.001f);
-                    Vector3 bouncePoint = GetBouncePoint(hit, castRadius);
-
-                    if (remainingBounceCount <= 0)
-                    {
-                        _pointsBuffer.Add(bouncePoint);
-                        stoppedByWall = true;
-                        break;
-                    }
-
-                    remainingBounceCount--;
-                    curDir = Vector3.Reflect(incomingDir, hit.normal);
-
-                    curDir.y = 0f;
-                    curDir = curDir.normalized;
-                    AddBounceCornerPoints(_pointsBuffer, bouncePoint, incomingDir, curDir);
-                    curOrigin = bouncePoint + curDir * 0.01f;
-                }
-                else
-                {
-                    _pointsBuffer.Add(curOrigin + curDir * remainingDistance);
-                    return;
-                }
-            }
-
-            if (!stoppedByWall && remainingDistance > 0f && _pointsBuffer.Count > 0)
-            {
-                _pointsBuffer.Add(curOrigin + curDir * remainingDistance);
-            }
-        }
-
-        private bool TryCastPrediction(
-            Vector3 origin,
-            Vector3 direction,
-            float distance,
-            float castRadius,
-            out RaycastHit hit)
-        {
-            if (castRadius > 0f)
-            {
-                return Physics.SphereCast(origin, castRadius, direction, out hit, distance, wallLayerMask);
-            }
-
-            return Physics.Raycast(origin, direction, out hit, distance, wallLayerMask);
-        }
-
-        private static Vector3 GetBouncePoint(RaycastHit hit, float castRadius)
-        {
-            if (castRadius <= 0f || hit.normal.sqrMagnitude <= 0.0001f)
-            {
-                return hit.point;
-            }
-
-            return hit.point + hit.normal.normalized * castRadius;
-        }
-
         private void EnsureWallLayerMask()
         {
             IncludeWallLayer("Wall");
@@ -338,32 +194,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
             }
 
             wallLayerMask |= 1 << layer;
-        }
-
-        private void AddBounceCornerPoints(System.Collections.Generic.List<Vector3> points, Vector3 hitPoint, Vector3 incomingDir, Vector3 reflectedDir)
-        {
-            float inset = Mathf.Max(0f, bounceCornerInset);
-
-            if (inset <= 0f)
-            {
-                points.Add(hitPoint);
-                return;
-            }
-
-            Vector3 beforeCorner = hitPoint - incomingDir.normalized * inset;
-            Vector3 afterCorner = hitPoint + reflectedDir.normalized * inset;
-
-            if (points.Count > 0 && Vector3.Distance(points[^1], beforeCorner) > 0.001f)
-            {
-                points.Add(beforeCorner);
-            }
-
-            points.Add(hitPoint);
-
-            if (Vector3.Distance(hitPoint, afterCorner) > 0.001f)
-            {
-                points.Add(afterCorner);
-            }
         }
 
         #endregion

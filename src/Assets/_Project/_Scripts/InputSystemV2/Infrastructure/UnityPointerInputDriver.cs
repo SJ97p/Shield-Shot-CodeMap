@@ -6,6 +6,7 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace Shield_Shot.InputSystemV2.Infrastructure
 {
+    /// <summary>매 프레임 Unity 입력을 처리 흐름에 넣고, 포커스 상실이나 비활성화 때 취소를 맡는다.</summary>
     public sealed class UnityPointerInputDriver
         : MonoBehaviour
     {
@@ -51,6 +52,7 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
             }
         }
 
+        /// <summary>샘플을 받을 처리 흐름을 지정하며, null이면 예외를 던진다.</summary>
         public void SetPipeline(
             IPointerFrameSink pointerPipeline)
         {

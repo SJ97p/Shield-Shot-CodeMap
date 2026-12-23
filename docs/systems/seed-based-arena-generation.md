@@ -1,6 +1,6 @@
 # 두 화면에 같은 전장 — 시드 기반 전장 생성
 
-> 축: 6 1대1 결투 (2 전장 열기의 랜덤 필드를 PvP로 확장) · 사례: [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=duel)
+> 단계: 8 1대1 결투 (3 전장 열기의 랜덤 필드를 PvP로 확장) · 사례: [상대 화살은 막고 내 화살은 맞히는 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#case=fusion-pvp) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=duel)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 

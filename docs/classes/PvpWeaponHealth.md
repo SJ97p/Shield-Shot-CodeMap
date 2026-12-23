@@ -1,6 +1,6 @@
 # PvpWeaponHealth — 체력과 두 화면의 피해 숫자
 
-> 축: 6 1대1 결투 · 시스템 문서: [PvP 피격 판정 복구](../systems/pvp-hit-detection-recovery.md)
+> 단계: 8 1대1 결투 · 시스템 문서: [PvP 피격 판정 복구](../systems/pvp-hit-detection-recovery.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@ PvP 캐릭터의 체력, 피해, 사망·점수 연결, 피해 숫자 표시(`RP
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/Network/PvP/PvpWeaponHealth.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Player/PvpWeaponHealth.cs`

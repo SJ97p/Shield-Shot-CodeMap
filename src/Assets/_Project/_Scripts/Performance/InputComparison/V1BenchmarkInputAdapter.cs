@@ -8,6 +8,7 @@ using LegacyTouchPhase =
 
 namespace Shield_Shot.Performance.InputComparison
 {
+    /// <summary>재생되는 포인터 샘플을 V1 입력의 TouchRouter에 전달한다.</summary>
     public sealed class V1BenchmarkInputAdapter
         : MonoBehaviour,
           IBenchmarkPointerInputTarget
@@ -26,6 +27,7 @@ namespace Shield_Shot.Performance.InputComparison
         new ProfilerMarker(
             "Input.V1.ProcessSamples");
 
+        /// <summary>V1 실입력을 끄고 라우팅 상태를 초기화해 재생 입력을 받을 준비를 한다.</summary>
         public void BeginSequence(
             Vector2 viewportSize,
             double startTimestamp)
@@ -67,6 +69,7 @@ namespace Shield_Shot.Performance.InputComparison
             sequenceActive = true;
         }
 
+        /// <summary>샘플을 화면 좌표로 바꿔 TouchRouter에 넘기며, 시작 전이면 예외를 던진다.</summary>
         public void Receive(
             in BenchmarkPointerSample sample)
         {
@@ -101,14 +104,16 @@ namespace Shield_Shot.Performance.InputComparison
             }
         }
 
+        /// <summary>V1에는 프레임 단위 처리가 없어 아무것도 하지 않는다.</summary>
         public void CompleteFrame()
         {
             /*
-             * V1���� ������ ���� Coalescing�� �����Ƿ�
-             * ������ �۾��� ����.
+             * V1에는 프레임 단위 Coalescing이 없으므로
+             * 수행할 작업이 없다.
              */
         }
 
+        /// <summary>라우팅을 초기화해 남은 입력을 취소하며, V1 실입력은 다시 켜지 않는다.</summary>
         public void EndSequence()
         {
             if (!sequenceActive)
@@ -179,6 +184,7 @@ namespace Shield_Shot.Performance.InputComparison
                 !float.IsInfinity(value);
         }
 
+        /// <summary>진행 중인 시퀀스를 끝내고 V1 실입력을 다시 켠다.</summary>
         public void ResumeLiveInput()
         {
             if (sequenceActive)

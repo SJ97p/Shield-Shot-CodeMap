@@ -1,6 +1,6 @@
 # CombatPointerRouter — 시작 위치로 정한 공격·방어 역할을 유지
 
-> 축: 3 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
+> 단계: 4 막고 쏘기 · 시스템 문서: [Input V1 → V2](../systems/input-system-v2-refactoring.md)
 
 ## 맡은 일
 
@@ -18,4 +18,4 @@ Router가 좌우·상하 계산식까지 소유하면 설정 정책과 전달 �
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/InputSystemV2/Application/CombatPointerRouter.cs`
+- `src/Assets/_Project/_Scripts/InputSystemV2/Application/Combat/CombatPointerRouter.cs`

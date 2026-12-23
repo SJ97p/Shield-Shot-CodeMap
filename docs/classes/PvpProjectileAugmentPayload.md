@@ -1,6 +1,6 @@
 # PvpProjectileAugmentPayload — 증강을 상대 화면으로 보내는 작은 묶음
 
-> 축: 6 1대1 결투 · 시스템 문서: [PvP 화살 동기화](../systems/pvp-network-projectile-sync.md)
+> 단계: 8 1대1 결투 · 시스템 문서: [PvP 화살 동기화](../systems/pvp-network-projectile-sync.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@ ScriptableObject 참조는 그대로 동기화할 수 없고, 여러 증강이 �
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/Network/PvP/PvpProjectileAugmentPayload.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Augment/PvpProjectileAugmentPayload.cs`

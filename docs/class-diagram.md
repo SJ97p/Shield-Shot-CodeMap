@@ -1,8 +1,8 @@
 # 클래스 다이어그램
 
-축 순서(3 막고 쏘기 → 5 전장이 반응한다 → 6 1대1 결투)로 직접 만든 핵심 클래스의 관계를 모았습니다. 멤버 이름은 소스에 선언된 그대로입니다.
+축 순서(4 막고 쏘기 → 6 전장이 반응한다 → 8 1대1 결투)로 직접 만든 핵심 클래스의 관계를 모았습니다. 멤버 이름은 소스에 선언된 그대로입니다.
 
-## 3 막고 쏘기 — 양손 입력 V2
+## 4 막고 쏘기 — 양손 입력 V2
 
 손떨림은 경계에서 거르고, 시작 위치로 정한 역할을 끝까지 유지하는 입력 단계입니다.
 
@@ -105,7 +105,7 @@ classDiagram
     ArenaRandomReflectWallBuilder --> ElementFieldGrid
 ```
 
-## 6 1대1 결투 — 화살·증강 전송과 피격
+## 8 1대1 결투 — 화살·증강 전송과 피격
 
 증강을 코드·레벨로 보내 상대 화면에서 되살리고, 피격과 피해 숫자를 두 화면에 같게 보여 주는 흐름입니다.
 
@@ -126,7 +126,6 @@ classDiagram
 
     class ProjectileBehaviorRegistry {
         +TryGet(behaviorCode)
-        +ApplyPayload(projectile, payload)
     }
 
     class NetworkProjectileActor {
@@ -138,16 +137,17 @@ classDiagram
 
     class PvpWeaponHitTarget {
         +CanBeHitBy(projectile)
-        +NotifyHit(projectileIdentity, projectile, hitCollider)
+        +NotifyHit(projectile, hitCollider)
     }
 
     class PvpWeaponHealth {
-        +ApplyDamage(damage, hitPosition, isCritical)
+        +ApplyDamage(damage, sourceProjectile, hitPosition, isCritical)
         -RPC_ShowDamagePopup()
     }
 
     NetworkProjectileFireHandler --> PvpProjectileAugmentPayload
-    NetworkProjectileFireHandler --> ProjectileBehaviorRegistry
+    NetworkProjectileFireHandler --> NetworkProjectileAugmentApplier
+    NetworkProjectileAugmentApplier --> ProjectileBehaviorRegistry
     NetworkProjectileFireHandler --> NetworkProjectileActor
     NetworkProjectileActor --> PvpWeaponHitTarget
     PvpWeaponHitTarget --> PvpWeaponHealth

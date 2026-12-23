@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Weapon.Projectile
 {
+    /// <summary>투사체에 특성을 주입하는 ScriptableObject의 공통 정보와 동작을 정의한다.</summary>
     public abstract class ProjectileBehaviorSO : ScriptableObject
     {
         [Header("Behavior Base Info")]
@@ -25,13 +26,16 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         public int MaxLevel => Mathf.Max(1, maxLevel);
 
 
+        /// <summary>투사체에 주입할 수 있는지 알려주며, 기본 조건은 투사체가 있는지다.</summary>
         public virtual bool CanInject(ProjectileBase projectile)
         {
             return projectile != null;
         }
 
+        /// <summary>지정한 레벨에 맞는 특성을 투사체에 주입한다.</summary>
         public abstract void InjectBehavior(ProjectileBase projectile, int currentLevel);
 
+        /// <summary>설명 문구에 현재, 다음, 최대 레벨을 채워 주고, 비었으면 레벨만 표시한다.</summary>
         public virtual string GetDynamicDescription(int currentLevel)
         {
             int nextLevel = Mathf.Clamp(currentLevel + 1, 1, MaxLevel);

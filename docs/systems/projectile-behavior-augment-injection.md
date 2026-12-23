@@ -1,10 +1,10 @@
 # 화살의 행동을 바꾸는 증강 — 투사체 행동 조립 구조
 
-> 축: 4 증강으로 강해지기 · 사례: [화살의 행동을 바꾸는 증강](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=augment)
+> 단계: 5 증강으로 강해지기 · 사례: [화살의 행동을 바꾸는 증강](https://sj97p.github.io/Shield-Shot-CodeMap/#case=projectile-augment) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=augment)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 
-같은 라운드를 다시 해도 다른 전투가 되게 하고 싶었습니다. 웨이브마다 고른 증강을 무기·속성과 조합해 적을 쓸어버리는 쾌감을 주는 장치였습니다.
+같은 라운드를 다시 해도 다른 전투가 되게 하고 싶었습니다. 웨이브를 버티며 고른 증강을 무기·속성과 조합해 적을 쓸어버리는 쾌감을 주는 장치였습니다.
 
 ## 설계 — 그 경험을 위해 정한 규칙
 

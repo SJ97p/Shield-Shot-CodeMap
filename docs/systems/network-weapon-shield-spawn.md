@@ -1,6 +1,6 @@
 # 뽑은 무기로 1대1까지 — 네트워크 무기·방패 생성
 
-> 축: 6 1대1 결투 (1 무기 얻기와 연결) · [시스템 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#map=duel)
+> 단계: 8 1대1 결투 (1 무기 얻기와 연결) · [기획 지도](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=duel)
 
 ## 의도 — 어떤 경험을 주고 싶었나
 
@@ -26,5 +26,7 @@ InputAuthority 화면
 
 ## 코드에서 확인할 수 있는 지점
 
-- `NetworkWeaponManager`: 무기 ID 기반 생성과 입력 연결
-- `NetworkShieldSpawnSetup`: 방패 ID 기반 생성
+- `NetworkWeaponManager`: 무기 ID 공유와 입력 연결
+- `NetworkWeaponFactory`: 무기 ID에 맞는 프리팹 생성
+- `NetworkShieldSpawnSetup`: 방패 ID 공유
+- `NetworkShieldFactory`: 방패 생성과 연결

@@ -6,6 +6,7 @@ using UnityEngine;
 
 namespace Shield_Shot.InputSystemV2.Integration
 {
+    /// <summary>게임 설정의 입력 분할 값을 V2 입력 런타임에 반영한다.</summary>
     public sealed class CombatInputSettingsBridge
         : MonoBehaviour
     {
@@ -81,6 +82,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             subscribedSettingsManager = null;
         }
 
+        /// <summary>설정 관리자의 현재 분할 설정을 적용하고, 필요한 대상이 없으면 오류만 기록한다.</summary>
         [ContextMenu("Apply Current Input Settings")]
         public void ApplyCurrentSettings()
         {
@@ -124,6 +126,7 @@ namespace Shield_Shot.InputSystemV2.Integration
                 in layout);
         }
 
+        /// <summary>전달받은 설정의 분할 배치를 적용하며, 설정이나 런타임이 없으면 예외를 던진다.</summary>
         public void Apply(
             InputSettings settings)
         {

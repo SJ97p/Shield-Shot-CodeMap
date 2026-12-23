@@ -1,6 +1,6 @@
 # PvpWeaponHitTarget — 맞을 수 있는 대상인지 확인
 
-> 축: 6 1대1 결투 · 시스템 문서: [PvP 피격 판정 복구](../systems/pvp-hit-detection-recovery.md)
+> 단계: 8 1대1 결투 · 시스템 문서: [PvP 피격 판정 복구](../systems/pvp-hit-detection-recovery.md)
 
 ## 맡은 일
 
@@ -12,4 +12,4 @@ PvP 무기 캐릭터가 화살에 맞을 수 있는 대상인지 확인하고(`C
 
 ## 소스
 
-- `src/Assets/_Project/_Scripts/Network/PvP/PvpWeaponHitTarget.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Player/PvpWeaponHitTarget.cs`

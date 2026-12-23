@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Shield_Shot.InputSystem.Data;
 using UnityEngine;
@@ -7,6 +7,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Shield_Shot.InputSystem
 {
+    /// <summary>한 입력 영역의 터치를 추적해 시작, 유지, 차징, 뗌, 취소 이벤트를 낸다.</summary>
     public class GestureAnalyzer : MonoBehaviour
     {
         [Header("Zone Identity")]
@@ -127,6 +128,7 @@ namespace Shield_Shot.InputSystem
         }
 
         #region TouchRouter로부터 원시 터치 수신
+        /// <summary>터치 단계에 따라 추적 상태를 갱신하고 해당하는 입력 이벤트를 발생시킨다.</summary>
         public void ReceiveRawTouch(int fingerId, Vector2 touchPos, TouchPhase phase)
         {
             switch (phase)
@@ -226,6 +228,7 @@ namespace Shield_Shot.InputSystem
             targetEvent.Invoke(ctx);
         }
 
+        /// <summary>추적 중인 터치와 차징 상태를 모두 비우며, 원하면 먼저 취소 이벤트를 알린다.</summary>
         public void ResetTracking(
     bool notifyCancellation = true)
         {
