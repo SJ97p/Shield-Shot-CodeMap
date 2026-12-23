@@ -21,3 +21,6 @@ Thumbs.db
 *Secret*
 *key*
 *Key*
+
+# 비밀값이 아닌 입력 코드
+!src/**/PointerKey.cs

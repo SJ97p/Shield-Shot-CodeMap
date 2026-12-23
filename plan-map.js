@@ -7,7 +7,7 @@ const planMap = {
     { id: "versus", title: "사람과 겨루기", stages: ["duel"] },
   ],
   base: [
-    { id: "settings", title: "설정·사운드", does: "화면 분할 방식 저장, 채널별 볼륨", path: "Core/Settings/, Audio/", owner: "mine", by: "직접 (사운드는 Suno로 직접 제작·뼈대 구현, 게임 적용은 팀원)" },
+    { id: "settings", title: "설정·사운드", does: "화면 분할 방식 저장, 채널별 볼륨", path: "Core/Settings/, Audio/", owner: "mine", by: "직접 (사운드는 Suno로 직접 제작·뼈대 구현, 게임 적용은 팀원)", codeNode: "GameSettingsManager" },
   ],
   stages: [
     {
@@ -41,7 +41,7 @@ const planMap = {
       parts: [
         { id: "progress", title: "재화와 진행", does: "열린 스테이지와 재화를 기억합니다", path: "DataManagement/PlayerData", owner: "team", by: "팀원" },
         { id: "lobby", title: "로비 화면", does: "깬 스테이지의 다음까지 열어 주고, 고른 스테이지로 들어갑니다", path: "UI/Lobby", owner: "team", by: "팀원" },
-        { id: "sceneFlow", title: "씬 전환", does: "고른 값을 다음 씬으로 넘깁니다", path: "Core/SceneFlow", owner: "both", by: "뼈대 직접 / 서버 연동·로딩 화면 팀원" },
+        { id: "sceneFlow", title: "씬 전환", does: "고른 값을 다음 씬으로 넘깁니다", path: "Core/SceneFlow", owner: "both", by: "뼈대 직접 / 서버 연동·로딩 화면 팀원", codeNode: "SceneFlowManager" },
         { id: "stage", title: "스테이지 진행", does: "정해진 스테이지를 시작합니다", path: "GameplayCore/Monster/Stage", owner: "team", by: "팀원" },
       ],
       flows: [
@@ -83,9 +83,9 @@ const planMap = {
       caseId: "input-v1-v2",
       media: "twoHand",
       parts: [
-        { id: "input", title: "양손 입력", does: "터치를 왼쪽 방어와 오른쪽 조준으로 나눠 무기와 방패를 움직입니다", path: "InputSystemV2 (이전 방식은 InputSystem)", owner: "mine", by: "직접", caseId: "input-v1-v2", codeNode: "inputV2" },
+        { id: "input", title: "양손 입력", does: "터치를 왼쪽 방어와 오른쪽 조준으로 나눠 무기와 방패를 움직입니다", path: "InputSystemV2 (이전 방식은 InputSystem)", owner: "mine", by: "직접", caseId: "input-v1-v2", codeNode: "inputV2", codeNodes: ["inputBenchmark", "V1BenchmarkInputAdapter", "V2BenchmarkInputAdapter", "BenchmarkPointerSequencePlayer", "InputProfilerRecorderSession", "InputComparisonBatchStatistics", "InputComparisonBuildRunner"] },
         { id: "weapon", title: "무기", does: "모은 정도와 무기별 규칙에 따라 쏩니다", path: "GameplayCore/Weapon/Core, Strategy, Charge", owner: "team", by: "팀원", codeNode: "WeaponBase" },
-        { id: "aim", title: "조준", does: "무기를 돌리고 조준선을 그립니다", path: "GameplayCore/Weapon/Aim", owner: "both", by: "조준선은 팀원이 처음 만들고, 실제 화살과 같은 기준을 쓰게 하는 구조는 직접", codeNode: "aimPrediction" },
+        { id: "aim", title: "조준", does: "무기를 돌리고 조준선을 그립니다", path: "GameplayCore/Weapon/Aim", owner: "both", by: "조준선은 팀원이 처음 만들고, 실제 화살과 같은 기준을 쓰게 하는 구조는 직접", codeNode: "aimPrediction", codeNodes: ["IProjectileAimPredictionProvider"] },
         { id: "projectile", title: "투사체", does: "날아가 벽이나 적에 맞습니다", path: "GameplayCore/Weapon/Projectile", owner: "both", by: "이동·충돌·적중 행동을 붙이는 구조는 직접 / 화살 본체는 팀원이 처음 만들고 함께 고침", caseId: "projectile-augment", codeNode: "ProjectileBase" },
         { id: "shield", title: "방패", does: "주위를 돌며 투사체를 막거나 튕깁니다", path: "GameplayCore/Weapon/Shield/Core", owner: "team", by: "팀원" },
       ],
@@ -109,7 +109,7 @@ const planMap = {
         { id: "level", title: "경험치와 레벨", does: "처치한 만큼 레벨을 올립니다", path: "GameplayCore/Player/PlayerLevelSystem.cs", owner: "team", by: "팀원" },
         { id: "pick", title: "증강 고르기", does: "카드를 뽑아 보여 주고 고른 증강을 넘깁니다", path: "GameplayCore/Augment", owner: "both", by: "카드 2장·선택 연출 직접 / 리롤·닫기·바인딩 팀원", caseId: "projectile-augment", codeNode: "augment" },
         { id: "owned", title: "가진 증강", does: "고른 증강을 더하거나 레벨을 올려 기억합니다", path: "GameplayCore/Player/PlayerStatus.cs", owner: "team", by: "팀원" },
-        { id: "effects", title: "증강 효과", does: "분열·관통·반사·속성 같은 효과를 만듭니다", path: "GameplayCore/Weapon/Modifier", owner: "both", by: "효과를 붙이는 구조와 7종(난반사·분열·번개·불·얼음·독·바람) 직접 / 그 밖의 효과·무기 스킬 팀원", caseId: "projectile-augment", codeNode: "ProjectileBehaviorSO" },
+        { id: "effects", title: "증강 효과", does: "분열·관통·반사·속성 같은 효과를 만듭니다", path: "GameplayCore/Weapon/Modifier", owner: "both", by: "효과를 붙이는 구조와 7종(난반사·분열·번개·불·얼음·독·바람) 직접 / 그 밖의 효과·무기 스킬 팀원", caseId: "projectile-augment", codeNode: "ProjectileBehaviorSO", codeNodes: ["augment"] },
         { id: "projectile", title: "투사체", does: "받은 효과로 날고 부딪히고 맞힙니다", path: "GameplayCore/Weapon/Projectile", owner: "both", by: "이동·충돌·적중 행동을 붙이는 구조는 직접 / 화살 본체는 팀원이 처음 만들고 함께 고침", caseId: "projectile-augment", codeNode: "ProjectileBase" },
         { id: "monster", title: "몬스터", does: "맞으면 체력이 줄고 죽으면 경험치를 줍니다", path: "GameplayCore/Monster/Core", owner: "team", by: "팀원" },
       ],
@@ -133,9 +133,9 @@ const planMap = {
       moreMedia: ["fireGrass", "windSand"],
       parts: [
         { id: "arrow", title: "속성 화살", does: "지나간 칸을 속성으로 칠합니다. 바람 가속이 붙은 화살은 바람 칸에서 빨라집니다", path: "GameplayCore/Weapon/Modifier/Behavior", owner: "mine", by: "직접", caseId: "projectile-augment", codeNode: "ProjectileBehaviorSO" },
-        { id: "cells", title: "전장 칸", does: "지형·남은 속성·새 속성으로 반응을 정하고 퍼뜨립니다", path: "GameplayCore/Field/Element", owner: "mine", by: "직접", caseId: "grid-cell", codeNode: "field" },
+        { id: "cells", title: "전장 칸", does: "지형·남은 속성·새 속성으로 반응을 정하고 퍼뜨립니다", path: "GameplayCore/Field/Element", owner: "mine", by: "직접", caseId: "grid-cell", codeNode: "field", codeNodes: ["ElementFieldGrid"] },
         { id: "terrain", title: "지형", does: "언 물의 겉모습을 바꿉니다", path: "GameplayCore/Field/Terrain", owner: "mine", by: "직접", caseId: "grid-cell", codeNode: "ArenaTerrainPainter" },
-        { id: "status", title: "상태 이상", does: "화상·독·빙결의 피해와 느려짐을 맡습니다", path: "GameplayCore/Monster/Status", owner: "mine", by: "직접", caseId: "grid-cell" },
+        { id: "status", title: "상태 이상", does: "화상·독·빙결의 피해와 느려짐을 맡습니다", path: "GameplayCore/Monster/Status", owner: "mine", by: "직접", caseId: "grid-cell", codeNode: "StatusEffectController" },
       ],
       flows: [
         { from: "arrow", to: "cells", value: "속성, 속성 레벨, 지속 시간" },
@@ -174,14 +174,14 @@ const planMap = {
       caseId: "fusion-pvp",
       media: "pvpAugmentRound",
       parts: [
-        { id: "match", title: "매칭", does: "상대를 찾아 진영을 나눕니다", path: "Network/NetworkMatchManager.cs, Network/Match", owner: "mine", by: "직접", caseId: "fusion-pvp" },
+        { id: "match", title: "매칭", does: "상대를 찾아 진영을 나눕니다", path: "Network/NetworkMatchManager.cs, Network/Match", owner: "mine", by: "직접", caseId: "fusion-pvp", codeNode: "NetworkMatchManager" },
         { id: "round", title: "경기 진행", does: "준비·증강 선택·전투·종료를 두 사람에게 맞춥니다", path: "Network/PvP/Match", owner: "mine", by: "직접", caseId: "fusion-pvp", codeNode: "PvpMatchStateController" },
         { id: "pvpAugment", title: "대전 증강", does: "증강 창을 열고 고른 증강을 투사체에 실을 값으로 바꿉니다", path: "Network/PvP/Augment", owner: "mine", by: "직접", caseId: "fusion-pvp", codeNode: "PvpProjectileAugmentPayload" },
         { id: "pvpWeapon", title: "대전 무기", does: "든 무기와 조준을 상대 화면에도 보여 줍니다", path: "Network/PvP/Weapon", owner: "mine", by: "직접", caseId: "fusion-pvp", codeNode: "NetworkWeaponManager" },
         { id: "pvpProjectile", title: "대전 투사체", does: "쏜 사람과 증강을 담아 두 화면에 쏩니다", path: "Network/PvP/Projectile", owner: "mine", by: "직접", caseId: "fusion-pvp", codeNode: "pvpProjectile" },
         { id: "pvpShield", title: "대전 방패", does: "상대 투사체를 막거나 튕깁니다", path: "Network/PvP/Shield", owner: "both", by: "방패 생성과 장착 정보 공유는 직접 / 각도 동기화와 반사는 팀원과 함께", caseId: "fusion-pvp", codeNode: "NetworkShieldActor" },
         { id: "pvpPlayer", title: "대전 캐릭터", does: "맞을 수 있는지 가리고 체력을 줄입니다", path: "Network/PvP/Player", owner: "mine", by: "직접", caseId: "fusion-pvp", codeNode: "PvpWeaponHitTarget" },
-        { id: "pvpView", title: "대전 화면", does: "내 진영이 아래에 오게 돌리고 체력·점수와 시작 카운트다운을 보여 줍니다", path: "Network/PvP/View", owner: "mine", by: "직접", caseId: "fusion-pvp" },
+        { id: "pvpView", title: "대전 화면", does: "내 진영이 아래에 오게 돌리고 체력·점수와 시작 카운트다운을 보여 줍니다", path: "Network/PvP/View", owner: "mine", by: "직접", caseId: "fusion-pvp", codeNode: "PvpBattleHudPresenter" },
       ],
       flows: [
         { from: "match", to: "round", value: "내 진영, 상대" },
@@ -237,6 +237,22 @@ function stageHash() {
 
 function homeHash() {
   return planState.onlyMine ? "#map=mine" : "#cases";
+}
+
+// 이 코드가 기획 지도의 어느 칸을 만드는지 찾는다. codeNode·codeNodes로 적은 칸이 먼저고, 없으면 폴더가 가장 깊게 맞는 칸이다.
+function planPlacesOf(nodeId) {
+  const places = [
+    ...planMap.stages.flatMap((stage) => stage.parts.map((part) => ({ stage, part }))),
+    ...planMap.stages.flatMap((stage) => (stage.extras || []).filter((part) => part.codeNode).map((part) => ({ stage, part }))),
+    ...planMap.base.map((part) => ({ stage: null, part })),
+  ];
+  const written = places.filter(({ part }) => part.codeNode === nodeId || (part.codeNodes || []).includes(nodeId));
+  if (written.length) return written;
+  const file = nodes[nodeId] && nodes[nodeId].code && nodes[nodeId].code[0] ? nodes[nodeId].code[0].path : "";
+  const depth = ({ part }) => Math.max(0, ...((part.path || "").match(/[A-Za-z]\w*(?:\/[\w.]+)*/g) || [])
+    .filter((folder) => file === folder || file.startsWith(`${folder}/`)).map((folder) => folder.length));
+  const deepest = Math.max(0, ...places.map(depth));
+  return deepest ? places.filter((place) => depth(place) === deepest) : [];
 }
 
 function openStage(id, partId = null, options = {}) {
@@ -437,7 +453,7 @@ async function renderStage() {
     if (!button) return;
     if (button.dataset.planCase) selectCase(button.dataset.planCase);
     else {
-      setAppView("code", { resetNode: false });
+      setAppView("code", { resetNode: false, updateHash: false });
       selectNode(button.dataset.planCode, { preserveScroll: false });
     }
   };
@@ -445,7 +461,18 @@ async function renderStage() {
   const box = root.querySelector(".stage-graph");
   try {
     const { svg } = await mermaid.render(`stage-graph-${stage.id}`, stageGraph(stage));
-    if (box.isConnected) box.innerHTML = svg;
+    if (box.isConnected) {
+      box.innerHTML = svg;
+      box.querySelectorAll("g.node").forEach((shape) => {
+        const id = (shape.id.match(/flowchart-(.+)-\d+$/) || [])[1];
+        const card = root.querySelector(`[data-part="${id}"]`);
+        if (!card) return;
+        shape.addEventListener("click", () => {
+          if (planState.part !== id) card.click();
+          card.scrollIntoView({ block: "center" });
+        });
+      });
+    }
   } catch (error) {
     box.hidden = true;
     root.querySelector(".map-chain").open = true;

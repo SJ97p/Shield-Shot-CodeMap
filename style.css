@@ -1011,6 +1011,10 @@ a.text-link-button { text-decoration: none; }
 .appendix-where strong { color: var(--text); font-size: 17px; }
 .appendix-back { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .appendix-back:hover { border-color: var(--accent); }
+.appendix-plan { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-basis: 100%; color: var(--muted); font-size: 14px; }
+.appendix-plan .map-chip { cursor: pointer; }
+.detail-card[hidden] { display: none; }
+.stage-graph g.node { cursor: pointer; }
 @media (max-width: 860px) {
   .appendix-bar { padding: 10px 14px; }
   }
@@ -1106,3 +1110,10 @@ a.text-link-button { text-decoration: none; }
 .case-hub, .stage-view, .case-detail { word-break: keep-all; overflow-wrap: anywhere; }
 .case-hub code, .stage-view code { font-family: Consolas, "D2Coding", "SFMono-Regular", Menlo, monospace; }
 .case-card > p:not(.case-number) { margin-bottom: 16px; }
+
+/* 좁은 화면에서는 본문이 먼저, 탐색기는 맨 아래에 온다 */
+@media (max-width: 860px) {
+  .layout:not([hidden]) { display: flex; flex-direction: column; }
+  .layout > * { width: 100%; min-width: 0; }
+  .layout > .sidebar { order: 1; }
+}

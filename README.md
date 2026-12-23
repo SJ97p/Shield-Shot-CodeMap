@@ -132,6 +132,21 @@ flowchart TB
 | 팀원 구현 (흰 칸) | 로그인·서버 저장(뒤끝), 무기·방패 뽑기(뒤끝 서버 함수), 인벤토리·장착, 상점·광고, 몬스터·웨이브, 무기·방패·차징, 타격감 연출, 그 밖의 효과·무기 스킬, 아트 |
 | 팀장·PM | 기획을 작업 단위로 나누고 일정과 진행을 관리했습니다. 개발 전에 전체 구조를 다이어그램과 인터페이스로 먼저 그려 팀이 그 위에서 개발하게 했고, 그럼에도 투사체·몬스터 쪽은 구조를 맞추기 어려워 개발 중에 설명을 거듭하며 맞췄습니다([개발 전 설계 다이어그램](docs/initial-design.md)). |
 
+### 기획 지도에서 코드로
+
+단계 이름을 누르면 그 단계의 구성과 오가는 값이, 코드 이름을 누르면 그 코드의 역할과 전문이 열립니다. 코드 화면 위쪽에서 맡은 기획 단계로 다시 돌아갈 수 있습니다.
+
+| 단계 | 직접 만든 부분 → 코드 |
+|---|---|
+| [1 무기 얻기](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=obtain) | 기획만 맡고 구현은 팀원이 했습니다. |
+| [2 판 고르기](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=select) | 씬 전환(직접 + 팀원) → [`SceneFlowManager`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=SceneFlowManager) |
+| [3 전장 열기](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=arena) | 지형 → [`ArenaTerrainPainter`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ArenaTerrainPainter) · 벽과 카메라 → [`ArenaRandomReflectWallBuilder`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ArenaRandomReflectWallBuilder) · 전장 칸 → [`ElementFieldGrid`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ElementFieldGrid) |
+| [4 막고 쏘기](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=combat) | 양손 입력 → [`CombatPointerRouter`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=CombatPointerRouter) · 조준(직접 + 팀원) → [`AimLineRenderer`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=AimLineRenderer) · 투사체(직접 + 팀원) → [`ProjectileBase`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ProjectileBase) |
+| [5 증강으로 강해지기](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=augment) | 증강 효과(직접 + 팀원) → [`ProjectileBehaviorSO`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ProjectileBehaviorSO) · 효과를 화살에 붙이기(직접 + 팀원) → [`ProjectileShooter`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ProjectileShooter) |
+| [6 전장이 반응한다](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=reaction) | 칸의 반응 → [`ElementReactionResolver`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ElementReactionResolver) · 상태 이상 → [`StatusEffectController`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=StatusEffectController) · 화면 효과 → [`ElementFieldVisualController`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=ElementFieldVisualController) |
+| [7 웨이브 버티기](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=wave) | 기획만 맡고 구현은 팀원이 했습니다. |
+| [8 1대1 결투](https://sj97p.github.io/Shield-Shot-CodeMap/#stage=duel) | 매칭 → [`NetworkMatchManager`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=NetworkMatchManager) · 경기 진행 → [`PvpMatchStateController`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=PvpMatchStateController) · 대전 투사체 → [`NetworkProjectileFireHandler`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=NetworkProjectileFireHandler) · 대전 캐릭터 → [`PvpWeaponHitTarget`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=PvpWeaponHitTarget) · 대전 화면 → [`PvpBattleHudPresenter`](https://sj97p.github.io/Shield-Shot-CodeMap/#code=PvpBattleHudPresenter) |
+
 ## 맡은 파트
 
 각 파트를 어떤 재미로 기획했고, 어떻게 만들었고, 만들며 생긴 문제를 어떻게 판단해 풀었는지는 코드맵의 파트 화면에서 읽을 수 있습니다.

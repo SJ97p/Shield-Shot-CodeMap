@@ -776,6 +776,147 @@ Object.assign(nodes, {
     ],
     links: ["ProjectileShooter", "NetworkProjectileFireHandler", "AimLineRenderer"],
   }),
+  SceneFlowManager: cls({
+    title: "SceneFlowManager",
+    owner: "both",
+    summary: "로비에서 고른 스테이지를 맡아 두었다가 다음 씬에 넘깁니다.",
+    intent: "로비·전투·대전·로딩 씬이 서로 다른 값을 받더라도, 들어오고 나가는 순서는 같게 했습니다.",
+    issue: "씬마다 들어오고 나가는 규칙이 다르면 로비에서 전투로, 대전이 끝나 다시 로비로 가는 흐름이 쉽게 꼬입니다.",
+    final: "SceneFlowManager가 넘길 값을 맡고 씬을 불러옵니다. 새 씬의 BaseSceneController가 그 값을 한 번만 받아 시작합니다.",
+    next: "넘기는 값은 문자열 이름으로 꺼냅니다. 이름을 잘못 적으면 실행해야 드러납니다.",
+    classes: ["BaseSceneController", "SceneTransitionData"],
+    evidence: [],
+    code: [code("Core/SceneFlow/SceneFlowManager.cs", "LoadScene", ["LoadScene", "ConsumeTransitionData", "LoadSceneRoutine"])],
+    members: [
+      { sig: "-SceneTransitionData _pendingTransitionData", desc: "다음 씬이 받아 갈 때까지 맡아 둔 값입니다." },
+      { sig: "+LoadScene(sceneName, transitionData)", desc: "값을 맡고 씬을 불러옵니다. 이미 불러오는 중이면 새 요청을 받지 않습니다." },
+      { sig: "+ConsumeTransitionData() SceneTransitionData", desc: "맡아 둔 값을 건네고 비워, 한 번만 받아 가게 합니다." },
+      { sig: "+GetLoadingProgress() float", desc: "로딩 화면에 보여 줄 진행 정도를 알려 줍니다." },
+    ],
+    links: ["BaseSceneController", "SceneTransitionData"],
+  }),
+  BaseSceneController: cls({
+    title: "BaseSceneController",
+    summary: "모든 씬이 같은 순서로 들어오고 나가게 하는 공통 틀입니다.",
+    intent: "씬마다 할 일은 다르지만, 준비하고 들어오고 정리하는 순서는 한곳에서 정합니다.",
+    final: "로비, 전투, 대전, 로딩 씬이 이 틀을 상속해 자기 씬에서 할 일만 채웁니다.",
+    classes: ["SceneFlowManager", "SceneTransitionData"],
+    evidence: [],
+    code: [code("Core/SceneFlow/BaseSceneController.cs", "Initialize", ["Initialize", "Cleanup", "OnEnterScene"])],
+    members: [
+      { sig: "+Initialize(transitionData)", desc: "들어오기 전, 들어올 때, 들어온 뒤의 일을 차례로 부릅니다. 두 번 불려도 한 번만 실행합니다." },
+      { sig: "#OnEnterScene(transitionData)", desc: "씬마다 받은 값으로 시작할 일을 채우는 자리입니다." },
+      { sig: "+Cleanup()", desc: "씬이 사라질 때 정리 순서를 실행하고 받은 값을 비웁니다." },
+    ],
+    links: ["SceneFlowManager", "SceneTransitionData"],
+  }),
+  SceneTransitionData: cls({
+    title: "SceneTransitionData",
+    summary: "어디서 어디로 왜 가는지와, 함께 넘길 값을 한 묶음으로 담습니다.",
+    intent: "챕터와 스테이지처럼 씬마다 다른 값을 같은 묶음에 담아 넘깁니다.",
+    classes: ["SceneFlowManager", "BaseSceneController"],
+    evidence: [],
+    code: [code("Core/SceneFlow/SceneTransitionData.cs", "TryGet", ["Set", "TryGet", "Has"])],
+    members: [
+      { sig: "+SceneTransitionReason Reason", desc: "스테이지 시작, 다시 하기, 로비 복귀처럼 씬을 바꾸는 이유입니다." },
+      { sig: "+Set(key, value)", desc: "이름을 붙여 값을 담습니다." },
+      { sig: "+TryGet(key, value) bool", desc: "이름과 종류가 맞을 때만 값을 꺼내 줍니다." },
+    ],
+    links: ["SceneFlowManager"],
+  }),
+  StatusEffectController: cls({
+    title: "StatusEffectController",
+    summary: "불, 독, 얼음에 걸린 대상의 남은 시간과 주기 피해, 느려짐을 한곳에서 맡습니다.",
+    intent: "속성 칸을 밟아 걸리든 화살에 맞아 걸리든 같은 규칙으로 걸리고 풀리게 했습니다. 몬스터와 대전 캐릭터가 함께 씁니다.",
+    issue: "몬스터는 죽으면 보관했다가 다시 꺼내 씁니다. 걸린 효과를 비우지 않으면 새로 나온 몬스터에 앞의 독이 이어집니다.",
+    final: "같은 효과가 다시 걸리면 더 센 피해를 남기고, 더 세지 않으면 남은 시간이 긴 쪽만 따릅니다. 대상이 꺼질 때는 모든 효과를 비웁니다.",
+    classes: ["ElementFieldEffectSystem", "PvpWeaponHealth"],
+    evidence: [],
+    code: [code("GameplayCore/Monster/Status/StatusEffectController.cs", "ApplyOrRefresh", ["ApplyOrRefresh", "GetMovementSpeedMultiplier", "RefreshEffect", "ClearAll"])],
+    members: [
+      { sig: "+ApplyOrRefresh(newEffect)", desc: "효과를 새로 걸거나, 이미 걸린 같은 효과를 갱신합니다." },
+      { sig: "+GetMovementSpeedMultiplier() float", desc: "얼거나 기절하면 멈추고, 아니면 가장 강한 느려짐을 돌려줍니다." },
+      { sig: "+HasEffectType(type) bool", desc: "그 종류의 효과가 걸려 있는지 알려 줍니다." },
+      { sig: "-RefreshEffect(currentEffect, newEffect)", desc: "초당 피해를 견줘 더 센 효과로 바꾸거나 남은 시간만 늘립니다." },
+      { sig: "-ApplyTickDamage(effect)", desc: "정한 간격마다 피해를 주고 피해 숫자와 효과를 보여 줍니다." },
+      { sig: "+ClearAll()", desc: "걸린 효과를 모두 지웁니다." },
+    ],
+    links: ["ElementFieldEffectSystem", "PvpWeaponHealth"],
+  }),
+  NetworkMatchManager: cls({
+    title: "NetworkMatchManager",
+    summary: "상대를 찾아 두 사람이 모이면 진영을 나누고 대전 씬을 엽니다.",
+    intent: "버튼 하나로 빈자리를 찾아 들어가고, 없으면 방을 만들어 상대를 기다립니다.",
+    final: "접속을 시작하고 끝내는 일은 NetworkMatchManager가, 참가자를 세고 진영을 정하는 일은 LocalMatchContextBuilder가 맡습니다. 대전 씬은 방을 연 쪽만 불러옵니다.",
+    next: "매칭을 취소하고 곧바로 다시 찾으면, 앞선 접속의 늦은 결과를 가려내지 못합니다.",
+    classes: ["LocalMatchContextBuilder", "PvpMatchStateController"],
+    evidence: [],
+    code: [code("Network/NetworkMatchManager.cs", "StartQuickMatch", ["StartQuickMatch", "StartQuickMatchSessionAsync", "OnPlayerJoined", "LoadPvpScene", "CancelQuickMatch"])],
+    members: [
+      { sig: "+StartQuickMatch()", desc: "두 사람용 방을 찾거나 만들어 접속합니다." },
+      { sig: "+OnPlayerJoined(runner, player)", desc: "두 사람이 모이면 대전 정보를 만들고 성공을 알립니다." },
+      { sig: "-LoadPvpScene(runner)", desc: "방을 연 쪽에서 두 사람의 대전 씬을 불러옵니다." },
+      { sig: "+CancelQuickMatch()", desc: "기다리던 접속을 끊고 취소를 알립니다." },
+      { sig: "+OnPlayerLeft(runner, player)", desc: "대전 중에 상대가 나가면 끝났다고 알립니다." },
+    ],
+    links: ["LocalMatchContextBuilder"],
+  }),
+  LocalMatchContextBuilder: cls({
+    title: "LocalMatchContextBuilder",
+    summary: "접속한 두 사람을 아래와 위 진영으로 나눠 대전 정보를 만듭니다.",
+    intent: "두 화면이 따로 계산해도 같은 진영이 나오도록, 참가자 번호 순서로 정합니다.",
+    classes: ["NetworkMatchManager"],
+    evidence: [],
+    code: [code("Network/Match/LocalMatchContextBuilder.cs", "Build", ["CountPlayers", "Build", "GetSortedActivePlayers"])],
+    members: [
+      { sig: "+CountPlayers(runner) int", desc: "실제로 접속한 사람 수를 셉니다." },
+      { sig: "+Build(runner, sceneName) MatchContext", desc: "번호가 빠른 사람을 아래, 다른 사람을 위 진영에 둡니다." },
+    ],
+    links: ["NetworkMatchManager"],
+  }),
+  PvpBattleHudPresenter: cls({
+    title: "PvpBattleHudPresenter",
+    summary: "두 사람의 점수와 체력, 시작 카운트다운을 내 쪽 기준으로 보여 줍니다.",
+    intent: "어느 진영이든 내 점수와 체력은 항상 아래에 보이게 했습니다.",
+    final: "대전 상태와 체력을 읽기만 하고 바꾸지 않습니다. 내 진영에 맞춰 아래와 위에 놓을 값을 고릅니다.",
+    classes: ["PvpMatchStateController", "PvpWeaponHealth", "PvpCameraPerspectiveController"],
+    evidence: [],
+    code: [code("Network/PvP/View/PvpBattleHudPresenter.cs", "UpdateScore", ["UpdateScore", "UpdateHealth", "UpdateCenterState"])],
+    members: [
+      { sig: "-UpdateScore()", desc: "내 점수를 아래에, 상대 점수를 위에 적습니다." },
+      { sig: "-UpdateHealth()", desc: "내 체력과 상대 체력 막대를 갱신합니다." },
+      { sig: "-UpdateCenterState()", desc: "대기, 카운트다운, 증강 선택, 종료를 화면 가운데에 알립니다." },
+    ],
+    links: ["PvpMatchStateController", "PvpWeaponHealth"],
+  }),
+  PvpCameraPerspectiveController: cls({
+    title: "PvpCameraPerspectiveController",
+    summary: "내 진영이 화면 아래에 오도록 카메라를 돌립니다.",
+    intent: "두 사람 모두 혼자 할 때처럼 아래에서 위로 쏘게 했습니다.",
+    final: "전장과 화살의 좌표는 그대로 두고, 위쪽 진영의 카메라만 180도 돌립니다.",
+    classes: ["PvpBattleHudPresenter"],
+    evidence: [],
+    code: [code("Network/PvP/View/PvpCameraPerspectiveController.cs", "ApplyPerspective", ["ApplyPerspective"])],
+    members: [
+      { sig: "+ApplyPerspective(localSide)", desc: "카메라를 처음 방향으로 되돌린 뒤, 위쪽 진영이면 반 바퀴 돌립니다." },
+    ],
+    links: ["PvpBattleHudPresenter"],
+  }),
+  GameSettingsManager: cls({
+    title: "GameSettingsManager",
+    summary: "입력 영역과 소리, 화면 설정을 보관하고 바뀌면 알립니다.",
+    intent: "양손 영역을 나누는 방향과 비율을 플레이어가 자기 손에 맞게 바꿀 수 있게 했습니다.",
+    final: "설정이 실제로 바뀌었을 때만 저장하고 알립니다. 나누는 비율은 1%에서 99% 사이로 막아, 한쪽 손의 영역이 사라지지 않게 합니다.",
+    classes: ["inputV2"],
+    evidence: [],
+    code: [code("Core/Settings/GameSettingsManager.cs", "SetInputLayout", ["SetInputLayout", "LoadInputSettings", "SaveInputSettings"])],
+    members: [
+      { sig: "+SetInputLayout(splitMode, splitRatio, isInverted)", desc: "양손 영역을 나누는 방향, 비율, 좌우 바꿈을 정합니다." },
+      { sig: "-LoadInputSettings()", desc: "지난번에 저장한 값을 읽고, 잘못된 값이면 기본값을 씁니다." },
+      { sig: "+SaveInputSettings()", desc: "바꾼 설정을 바로 저장합니다." },
+    ],
+    links: [],
+  }),
 });
 
 const cases = [
@@ -875,6 +1016,7 @@ cases.sort((a, b) => a.number.localeCompare(b.number));
 // 탐색기 노드의 담당 표시. owner가 없으면 직접 구현이다.
 const codeOwnerTag = {
   team: { tree: "팀원", summary: "팀원 구현" },
+  both: { tree: "직접 + 팀원", summary: "뼈대는 직접, 서버 연동과 로딩 화면은 팀원" },
   teamRefactor: { tree: "팀원 작성·직접 개선", summary: "팀원이 만들고 직접 리팩터링" },
 };
 
@@ -883,10 +1025,12 @@ const treeGroups = [
   // 파트 1(양손 조작) 묶음은 input-v2.js가 "파트 2" 앞에 끼워 넣는다.
   { title: "파트 2 · 증강", ids: ["augment", "ProjectileBehaviorSO", "ProjectileShooter", "ProjectileBase"] },
   { title: "파트 3 · 랜덤 필드 생성", ids: ["ArenaTerrainPainter", "ArenaRandomReflectWallBuilder"] },
-  { title: "파트 3 · 속성 반응", ids: ["field", "ElementFieldGrid", "ElementFieldCellData", "ElementReactionResolver", "ElementFieldEffectSystem", "ElementFieldVisualController"] },
+  { title: "파트 3 · 속성 반응", ids: ["field", "ElementFieldGrid", "ElementFieldCellData", "ElementReactionResolver", "ElementFieldEffectSystem", "ElementFieldVisualController", "StatusEffectController"] },
+  { title: "파트 4 · 1대1 결투 · 매칭과 화면", ids: ["NetworkMatchManager", "LocalMatchContextBuilder", "PvpBattleHudPresenter", "PvpCameraPerspectiveController"] },
   { title: "파트 4 · 1대1 결투 · 화살과 증강", ids: ["pvpProjectile", "NetworkProjectileFireHandler", "NetworkProjectileActor", "PvpProjectileAugmentPayload", "PvpProjectileAugmentEntry", "ProjectileBehaviorRegistry"] },
   { title: "파트 4 · 1대1 결투 · 무기·방패·피격", ids: ["networkSpawn", "hitFeedback", "NetworkWeaponManager", "NetworkShieldSpawnSetup", "NetworkShieldActor", "NetworkShieldColliderDetector", "PvpWeaponActorIdentity", "PvpWeaponHitTarget", "PvpWeaponHealth", "PvpMatchStateController"] },
   { title: "그 밖의 코드 · 조준과 발사", ids: ["aimPrediction", "AimLineRenderer", "IProjectileAimPredictionProvider", "WeaponBase"] },
+  { title: "그 밖의 코드 · 씬 전환과 설정", ids: ["SceneFlowManager", "BaseSceneController", "SceneTransitionData", "GameSettingsManager"] },
 ];
 
 const expandedTreeGroups = new Set();
@@ -1110,7 +1254,7 @@ function setAppView(view, options = {}) {
   // 전체 코드는 항상 전체 구조에서 시작한다. 지도에서 특정 코드로 갈 때만 resetNode:false.
   if (view === "code" && options.resetNode !== false) {
     navStack.length = 0;
-    selectNode("overview", { pushHistory: false, preserveScroll: false, preserveCase: true });
+    selectNode("overview", { pushHistory: false, preserveScroll: false, preserveCase: true, updateHash: false });
   }
   if (options.updateHash !== false) writeHash({ cases: homeHash(), stage: stageHash() }[view] || `#${view}`);
   resetScroll();
@@ -1145,10 +1289,20 @@ function renderAppendixBar() {
   const stage = lastPlace && lastPlace.kind === "stage" ? planStage(lastPlace.id) : null;
   const story = lastPlace && lastPlace.kind === "case" ? getCase(lastPlace.id) : null;
   const label = stage ? stageLabel(stage) : story ? casePartLabel(story) : "기획 지도";
+  const parts = planPlacesOf(currentNodeId);
   els.appendixBar.innerHTML = `
     <div class="appendix-where"><span>부록</span><strong>전체 코드</strong></div>
-    <button type="button" class="appendix-back">← ${escapeHtml(label)}</button>`;
-  els.appendixBar.querySelector("button").addEventListener("click", () => {
+    <button type="button" class="appendix-back">← ${escapeHtml(label)}</button>
+    ${parts.length ? `<div class="appendix-plan"><span>이 코드가 맡은 기획</span>${parts.map(({ stage: at, part }) => `<button type="button" class="map-chip is-${part.owner}" data-place="${at ? `${at.id}/${part.id}` : ""}">${escapeHtml(at ? `${stageLabel(at)} › ${part.title}` : `모든 단계의 기반 › ${part.title}`)}</button>`).join("")}</div>` : ""}`;
+  els.appendixBar.querySelectorAll("[data-place]").forEach((button) => button.addEventListener("click", () => {
+    if (button.dataset.place) openStage(...button.dataset.place.split("/"));
+    else {
+      planState.showBase = true;
+      setAppView("cases");
+      document.getElementById("plan-base").scrollIntoView();
+    }
+  }));
+  els.appendixBar.querySelector(".appendix-back").addEventListener("click", () => {
     if (stage) openStage(stage.id, planState.part);
     else if (story) selectCase(story.id);
     else setAppView("cases");
@@ -1270,7 +1424,6 @@ async function selectNode(id, options = {}) {
       updateAppNavigation("code");
       renderAppendixBar();
       renderTree();
-      writeHash("#code");
     }
   }
   const scrollState = captureScrollState();
@@ -1278,6 +1431,15 @@ async function selectNode(id, options = {}) {
   if (shouldPushHistory) navStack.push(currentNodeId);
   currentNodeId = id;
   updateBackButton();
+  if (currentView === "code") {
+    const group = treeGroups.find((item) => item.ids.includes(id));
+    if (group && !expandedTreeGroups.has(group.title)) {
+      expandedTreeGroups.add(group.title);
+      renderTree();
+    }
+    renderAppendixBar();
+    if (options.updateHash !== false) writeHash(id === "overview" ? "#code" : `#code=${id}`);
+  }
   document.querySelectorAll(".tree-item[data-id]").forEach((item) => item.classList.toggle("active", item.dataset.id === id));
   els.title.textContent = node.title;
   els.summary.textContent = codeOwnerTag[node.owner] ? `${codeOwnerTag[node.owner].summary} · ${node.summary || ""}` : node.summary || "";
@@ -1285,6 +1447,7 @@ async function selectNode(id, options = {}) {
   els.issue.textContent = node.issue || "";
   els.final.textContent = node.final || "";
   els.next.textContent = node.next || "";
+  [els.intent, els.issue, els.final, els.next].forEach((text) => { text.closest(".detail-card").hidden = !text.textContent; });
   const isBenchmarkReport = node.view === "benchmark-report" && node.report;
   setBenchmarkMode(isBenchmarkReport);
   if (isBenchmarkReport) {
@@ -1796,8 +1959,14 @@ function openInitialView() {
     return;
   }
   if (openPlanHash(hash)) return;
-  if (hash === "#code") {
-    setAppView(hash.slice(1), { updateHash: false });
+  const codeMatch = hash.match(/^#code=(.+)$/);
+  if (codeMatch && nodes[codeMatch[1]]) {
+    setAppView("code", { resetNode: false, updateHash: false });
+    selectNode(codeMatch[1], { pushHistory: false, preserveScroll: false, updateHash: false });
+    return;
+  }
+  if (hash.startsWith("#code")) {
+    setAppView("code", { updateHash: false });
     return;
   }
   planState.onlyMine = false;
