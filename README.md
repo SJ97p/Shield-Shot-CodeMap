@@ -154,9 +154,9 @@ flowchart TB
   INPUT["InputSystemV2<br/>양손 입력 해석"] --> GAME
   GAME --> DATA["DataManagement<br/>소지품·뽑기·상점, 표 데이터"]
   DATA --> BACK["Backend<br/>로그인, 서버 저장"]
-  GAME -.->|"체력·웨이브 알림"| BUS["Core<br/>씬 전환·설정·오브젝트 풀·알림"]
+  GAME -.->|"체력·웨이브 알림"| BUS["Core<br/>씬 전환·설정·오브젝트 풀, 알림 통로"]
   DATA -.->|"재화 알림"| BUS
-  BUS -.-> TOP
+  TOP -.->|"알림을 받음"| BUS
 ```
 
 서버 저장 데이터를 담은 `BackendGameData` 하나만 아직 `DataManagement`를 거꾸로 참조합니다.
