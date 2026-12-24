@@ -19,7 +19,7 @@ namespace Shield_Shot.InputSystemV2.Combat.Application
                     nameof(next));
         }
 
-        /// <summary>제스처의 위치와 이동량을 그대로 담은 방어 입력으로 바꿔 전달한다.</summary>
+        /// <summary>제스처의 시작 위치 대비 이동량을 담은 방어 입력으로 바꿔 전달한다.</summary>
         public void Receive(
             in PointerGestureSample gesture)
         {
@@ -30,10 +30,7 @@ namespace Shield_Shot.InputSystemV2.Combat.Application
                 new DefenseInputSample(
                     pointer: gesture.Pointer,
                     phase: phase,
-                    startPosition: gesture.StartPosition,
-                    currentPosition: gesture.CurrentPosition,
-                    displacement: gesture.Displacement,
-                    timestamp: gesture.Timestamp);
+                    displacement: gesture.Displacement);
 
             next.Receive(in sample);
         }

@@ -10,6 +10,7 @@ namespace Shield_Shot.GameplayCore.Field
         private readonly ElementFieldGrid _grid;
         private readonly Dictionary<Vector2Int, float> _nextHotWindFireRefreshTimeByCell = new();
         private readonly List<Vector2Int> _spreadCellBuffer = new();
+        private readonly HashSet<SpreadKey> _runningSpreads = new();
         private readonly Queue<Vector2Int> _terrainFloodQueue = new();
         private readonly HashSet<Vector2Int> _terrainFloodVisited = new();
 
@@ -68,20 +69,11 @@ namespace Shield_Shot.GameplayCore.Field
                 data.ElementLevel
             );
 
-            int cellRadius = Mathf.Max(0, hotWindReaction.SpreadCellRadius);
-            for (int x = -cellRadius; x <= cellRadius; x++)
+            // 확산을 끈 칠은 버퍼를 다시 쓰지 않으므로 도는 동안 버퍼가 바뀌지 않는다.
+            CollectSpreadCells(origin, hotWindReaction);
+            for (int i = 0; i < _spreadCellBuffer.Count; i++)
             {
-                for (int y = -cellRadius; y <= cellRadius; y++)
-                {
-                    Vector2Int coord = origin + new Vector2Int(x, y);
-
-                    if (coord == origin || !CanSpreadToCell(hotWindReaction, coord))
-                    {
-                        continue;
-                    }
-
-                    PaintCell(coord, fireContext, fireDuration, false);
-                }
+                PaintCell(_spreadCellBuffer[i], fireContext, fireDuration, false);
             }
         }
 
@@ -89,6 +81,14 @@ namespace Shield_Shot.GameplayCore.Field
         public void ForgetCell(Vector2Int coord)
         {
             _nextHotWindFireRefreshTimeByCell.Remove(coord);
+        }
+
+        /// <summary>퍼지는 중인 확산을 모두 멈추고 퍼지는 중이라는 기록도 비운다.</summary>
+        public void StopAllSpreads()
+        {
+            // 그리드에서 도는 코루틴은 확산뿐이다.
+            _grid.StopAllCoroutines();
+            _runningSpreads.Clear();
         }
 
         private void PaintCell(Vector2Int coord, ElementPaintContext paintContext, float duration, bool allowSpread)
@@ -99,11 +99,7 @@ namespace Shield_Shot.GameplayCore.Field
                 return;
             }
 
-            ElementReactionResult reaction = ElementReactionResolver.Resolve(
-                data.TerrainElement,
-                data.CurrentElement,
-                paintContext
-            );
+            ElementReactionResult reaction = ElementReactionResolver.Resolve(data, paintContext);
 
             ElementType resultElement = reaction.HasReaction
                 ? reaction.ResultElement
@@ -122,13 +118,12 @@ namespace Shield_Shot.GameplayCore.Field
                 return;
             }
 
-            ElementType previousElement = data.CurrentElement;
-            data.CurrentElement = resultElement;
-            data.ElementLevel = previousElement == resultElement
-                ? Mathf.Max(data.ElementLevel, paintContext.ElementLevel)
-                : paintContext.ElementLevel;
-            data.RemainingTime = Mathf.Max(data.RemainingTime, duration * Mathf.Max(0f, reaction.DurationMultiplier));
-            data.LastReactionType = reaction.ReactionType;
+            data = ElementReactionResolver.ApplyPaint(
+                data,
+                resultElement,
+                paintContext.ElementLevel,
+                duration,
+                reaction);
             _grid.CommitPaintedCell(coord, data, reaction, paintContext.Element, duration);
 
             if (_grid.LogReactionPaint && reaction.ReactionType != ElementReactionType.Ignite)
@@ -142,7 +137,12 @@ namespace Shield_Shot.GameplayCore.Field
                 );
             }
 
-            if (allowSpread && reaction.SpreadCellRadius > 0)
+            // 꺼진 그리드에서는 시작하지 않는다. 꺼질 때 비운 기록이 끝낼 코루틴 없이 다시 남지 않게 한다.
+            if (allowSpread &&
+                _grid.isActiveAndEnabled &&
+                ElementReactionResolver.CanStartSpread(
+                    reaction,
+                    _runningSpreads.Contains(new SpreadKey(coord, reaction.ReactionType))))
             {
                 ElementType spreadElement = reaction.SpreadElement != ElementType.None
                     ? reaction.SpreadElement
@@ -158,38 +158,21 @@ namespace Shield_Shot.GameplayCore.Field
             float sourceDuration,
             ElementReactionResult reaction)
         {
-            int cellRadius = Mathf.Max(0, reaction.SpreadCellRadius);
             float spreadDuration = sourceDuration * Mathf.Max(0f, reaction.SpreadDurationMultiplier);
-            int spreadCount = 0;
-            _spreadCellBuffer.Clear();
+            CollectSpreadCells(origin, reaction);
+            int spreadCount = _spreadCellBuffer.Count;
 
-            for (int x = -cellRadius; x <= cellRadius; x++)
+            if (spreadCount > 0)
             {
-                for (int y = -cellRadius; y <= cellRadius; y++)
-                {
-                    Vector2Int coord = origin + new Vector2Int(x, y);
+                SortSpreadCellsByDistance(origin);
 
-                    if (coord == origin || !CanSpreadToCell(reaction, coord))
-                    {
-                        continue;
-                    }
+                // 지연이 0이면 StartCoroutine 안에서 확산이 끝나므로 기록을 먼저 남긴다.
+                SpreadKey spreadKey = new SpreadKey(origin, reaction.ReactionType);
+                _runningSpreads.Add(spreadKey);
 
-                    _spreadCellBuffer.Add(coord);
-                    spreadCount++;
-                }
-            }
-
-            _spreadCellBuffer.Sort((left, right) =>
-            {
-                int leftDistance = Mathf.Abs(left.x - origin.x) + Mathf.Abs(left.y - origin.y);
-                int rightDistance = Mathf.Abs(right.x - origin.x) + Mathf.Abs(right.y - origin.y);
-                return leftDistance.CompareTo(rightDistance);
-            });
-
-            if (_spreadCellBuffer.Count > 0)
-            {
                 // 그리드 컴포넌트에서 돌려 그리드가 사라지면 확산도 함께 멈추게 한다.
                 _grid.StartCoroutine(PaintReactionSpreadRoutine(
+                    spreadKey,
                     _spreadCellBuffer.ToArray(),
                     new ElementPaintContext(
                         element,
@@ -207,52 +190,82 @@ namespace Shield_Shot.GameplayCore.Field
             {
                 Debug.Log(
                     $"[ElementFieldGrid] Spread {reaction.ReactionType} from {origin}. " +
-                    $"CellRadius: {cellRadius}, PaintedCells: {spreadCount}"
+                    $"CellRadius: {reaction.SpreadCellRadius}, PaintedCells: {spreadCount}"
                 );
             }
         }
 
+        // 정렬용 람다가 출발 칸을 붙잡아 할당하므로, 확산을 시작할 때만 부르도록 나눠 둔다.
+        private void SortSpreadCellsByDistance(Vector2Int origin)
+        {
+            _spreadCellBuffer.Sort((left, right) =>
+            {
+                int leftDistance = Mathf.Abs(left.x - origin.x) + Mathf.Abs(left.y - origin.y);
+                int rightDistance = Mathf.Abs(right.x - origin.x) + Mathf.Abs(right.y - origin.y);
+                return leftDistance.CompareTo(rightDistance);
+            });
+        }
+
         private IEnumerator PaintReactionSpreadRoutine(
+            SpreadKey spreadKey,
             Vector2Int[] spreadCells,
             ElementPaintContext paintContext,
             float spreadDuration,
             float spreadDelay,
             ElementReactionResult reaction)
         {
-            for (int i = 0; i < spreadCells.Length; i++)
+            // 칠하는 도중 예외가 나도 기록이 남아 그 칸의 확산을 계속 막지 않게 한다.
+            try
             {
-                if (spreadDelay > 0f)
+                for (int i = 0; i < spreadCells.Length; i++)
                 {
-                    yield return new WaitForSeconds(spreadDelay);
-                }
+                    if (spreadDelay > 0f)
+                    {
+                        yield return new WaitForSeconds(spreadDelay);
+                    }
 
-                if (!CanSpreadToCell(reaction, spreadCells[i]))
+                    if (!CanSpreadToCell(reaction, spreadCells[i]))
+                    {
+                        continue;
+                    }
+
+                    PaintCell(spreadCells[i], paintContext, spreadDuration, false);
+                }
+            }
+            finally
+            {
+                _runningSpreads.Remove(spreadKey);
+            }
+        }
+
+        private void CollectSpreadCells(Vector2Int origin, ElementReactionResult reaction)
+        {
+            int cellRadius = Mathf.Max(0, reaction.SpreadCellRadius);
+            _spreadCellBuffer.Clear();
+
+            for (int x = -cellRadius; x <= cellRadius; x++)
+            {
+                for (int y = -cellRadius; y <= cellRadius; y++)
                 {
-                    continue;
-                }
+                    Vector2Int coord = origin + new Vector2Int(x, y);
 
-                PaintCell(spreadCells[i], paintContext, spreadDuration, false);
+                    if (coord == origin || !CanSpreadToCell(reaction, coord))
+                    {
+                        continue;
+                    }
+
+                    _spreadCellBuffer.Add(coord);
+                }
             }
         }
 
         private bool CanSpreadToCell(ElementReactionResult reaction, Vector2Int coord)
         {
-            if (!_grid.TryGetCellData(coord, out ElementFieldCellData data))
-            {
-                return false;
-            }
-
-            if (reaction.ReactionType == ElementReactionType.SpreadFire)
-            {
-                return data.TerrainElement == TerrainElementType.Grass;
-            }
-
-            if (reaction.ReactionType == ElementReactionType.HotWind)
-            {
-                return data.CurrentElement != ElementType.Wind;
-            }
-
-            return true;
+            return _grid.TryGetCellData(coord, out ElementFieldCellData data) &&
+                   ElementReactionResolver.CanSpreadTo(
+                       reaction.ReactionType,
+                       data.TerrainElement,
+                       data.CurrentElement);
         }
 
         private void FreezeConnectedWaterTerrain(
@@ -279,14 +292,13 @@ namespace Shield_Shot.GameplayCore.Field
                     continue;
                 }
 
-                ElementType previousElement = data.CurrentElement;
                 data.TerrainElement = TerrainElementType.Ice;
-                data.CurrentElement = ElementType.Ice;
-                data.ElementLevel = previousElement == ElementType.Ice
-                    ? Mathf.Max(data.ElementLevel, paintContext.ElementLevel)
-                    : paintContext.ElementLevel;
-                data.RemainingTime = Mathf.Max(data.RemainingTime, freezeDuration);
-                data.LastReactionType = ElementReactionType.Freeze;
+                data = ElementReactionResolver.ApplyPaint(
+                    data,
+                    ElementType.Ice,
+                    paintContext.ElementLevel,
+                    duration,
+                    reaction);
                 _grid.CommitFrozenCell(coord, data, reaction, freezeDuration);
 
                 EnqueueWaterNeighbor(coord + Vector2Int.right);
@@ -307,6 +319,34 @@ namespace Shield_Shot.GameplayCore.Field
 
             _terrainFloodVisited.Add(coord);
             _terrainFloodQueue.Enqueue(coord);
+        }
+
+        // 매 프레임 찾으므로 박싱이 없도록 비교와 해시를 직접 정한다.
+        private readonly struct SpreadKey : System.IEquatable<SpreadKey>
+        {
+            private readonly Vector2Int _origin;
+            private readonly ElementReactionType _reactionType;
+
+            public SpreadKey(Vector2Int origin, ElementReactionType reactionType)
+            {
+                _origin = origin;
+                _reactionType = reactionType;
+            }
+
+            public bool Equals(SpreadKey other)
+            {
+                return _origin == other._origin && _reactionType == other._reactionType;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is SpreadKey other && Equals(other);
+            }
+
+            public override int GetHashCode()
+            {
+                return (_origin.GetHashCode() * 397) ^ (int)_reactionType;
+            }
         }
     }
 }

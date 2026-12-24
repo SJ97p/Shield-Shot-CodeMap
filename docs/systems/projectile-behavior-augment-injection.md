@@ -11,6 +11,7 @@
 - 증강은 화살의 행동 자체를 바꿉니다. 기본 화살에 분열·난반사·관통·상태이상·속성 필드가 계속 겹쳐 붙습니다.
 - 난반사는 예측할 수 없게 튀어야 재미있으므로, 분열과 겹쳐도 사라지면 안 됩니다.
 - 갈라진 화살이 다시 갈라져 초반부터 지나치게 강해지면 안 됩니다.
+- 지금 쓸 수 있는 무기 어느 것에도 효과가 없는 증강은 뽑기 후보에서 뺍니다.
 
 ## 구조 — 규칙을 지키려고 만든 구조
 
@@ -28,6 +29,8 @@ ProjectileBase에 이동 · 충돌 · 피격 행동 조립
 
 이 구조 덕분에 효과끼리 조합되고, 피해·넉백·상태이상·VFX처럼 다른 사람이 만든 효과도 같은 규격으로 화살과 대상에 연결할 수 있었습니다.
 
+어떤 무기에 효과가 있는지도 증강 데이터가 스스로 답합니다(`ProjectileBehaviorSO.HasEffectWith`). 뽑기를 맡은 `AugmentManager`는 증강 종류를 나열하지 않고 `AugmentWeaponFilter`로 후보를 거릅니다.
+
 ## 만들며 막힌 문제와 해결
 
 - **문제:** 분열과 난반사를 겹치면 어느 쪽이 먼저 적용되느냐에 따라 자식 화살의 궤적이 달라졌고, 순서에 따라 난반사가 무시될 수 있었습니다.<br>
@@ -44,4 +47,7 @@ ProjectileBase에 이동 · 충돌 · 피격 행동 조립
 - `ProjectileBehaviorSO`: 증강 데이터와 화살에 붙는 행동의 규격
 - `ProjectileBase`: 이동·충돌·피격 행동 분리와 `Priority` 정렬
 - `ProjectileBase.CopyBehaviorsTo`: 자식 화살로의 효과 복사와 제외 규칙
+- `SplitChildInheritance`: 1대1에서 갈라진 자식 화살이 물려받는 값
+- `ProjectileWallBounce`: 정반사·난반사의 위치와 방향 규칙
+- `AugmentManager`, `AugmentWeaponFilter`: 증강 후보 뽑기와 무기 조건
 - `ProjectileShooter`: 발사 순간의 행동 적용

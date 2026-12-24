@@ -34,21 +34,11 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 localPrefabName = DefaultNetworkShieldPrefabName;
             }
 
-            string networkPrefabName = $"{localPrefabName}{_nameSuffix}";
-            string resourcePath = $"{_resourcesFolder.TrimEnd('/')}/{networkPrefabName}";
-            GameObject prefab = Resources.Load<GameObject>(resourcePath);
-            if (prefab != null)
-            {
-                return prefab;
-            }
-
-            if (!string.Equals(networkPrefabName, DefaultNetworkShieldPrefabName, System.StringComparison.Ordinal))
-            {
-                string fallbackPath = $"{_resourcesFolder.TrimEnd('/')}/{DefaultNetworkShieldPrefabName}";
-                return Resources.Load<GameObject>(fallbackPath);
-            }
-
-            return null;
+            return NetworkPrefabResources.Load(
+                _resourcesFolder,
+                localPrefabName,
+                _nameSuffix,
+                DefaultNetworkShieldPrefabName);
         }
 
         /// <summary>빈 방패 ID를 기본 방패 이름으로 바꾼다.</summary>

@@ -4,7 +4,7 @@
 
 ## 맡은 일
 
-PvP 화살에 붙을 증강 목록을 네트워크로 보내는 묶음입니다. 데이터(ScriptableObject) 참조 대신 증강 코드와 레벨로 이뤄집니다.
+PvP 화살에 붙을 증강 목록을 네트워크로 보내는 묶음입니다. 데이터(ScriptableObject) 참조 대신 증강 코드와 레벨로 이뤄지고, 최대 8개를 담습니다. `PvpProjectileAugmentSnapshotProvider`가 쏜 플레이어의 증강 목록에서 만듭니다.
 
 ## 설계 이유
 
@@ -13,3 +13,4 @@ ScriptableObject 참조는 그대로 동기화할 수 없고, 여러 증강이 �
 ## 소스
 
 - `src/Assets/_Project/_Scripts/Network/PvP/Augment/PvpProjectileAugmentPayload.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Augment/PvpProjectileAugmentSnapshotProvider.cs`

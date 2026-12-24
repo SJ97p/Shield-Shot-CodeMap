@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Shield_Shot.Core.Geometry;
 using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Field
@@ -9,6 +10,7 @@ namespace Shield_Shot.GameplayCore.Field
         [Header("References")]
         [SerializeField] private ArenaBoundaryBuilder _boundaryBuilder;
         [SerializeField] private ElementFieldGrid _fieldGrid;
+        [SerializeField] private ArenaSpawnPointProvider _spawnPointProvider;
         [SerializeField] private Transform _fieldSpace;
         [SerializeField] private Transform _wallRoot;
         [SerializeField] private GameObject _wallPrefab;
@@ -112,8 +114,8 @@ namespace Shield_Shot.GameplayCore.Field
                 ClearGeneratedWalls();
             }
 
-            ReflectWallPlacer placer = new ReflectWallPlacer(
-                new ReflectWallPlacementRules(
+            CellRectPlacer placer = new CellRectPlacer(
+                new CellRectPlacementRules(
                     _minWallCount,
                     _maxWallCount,
                     _minHorizontalCells,
@@ -126,10 +128,11 @@ namespace Shield_Shot.GameplayCore.Field
                 _fieldGrid.CellCount,
                 CollectValidReservedCells());
             List<RectInt> wallRects = placer.Place(seed, out int targetCount);
+            GeneratedWallStyle style = ResolveWallStyle();
 
             for (int i = 0; i < wallRects.Count; i++)
             {
-                CreateWall(i, wallRects[i]);
+                CreateWall(i, wallRects[i], style);
             }
 
             Debug.Log(
@@ -137,7 +140,7 @@ namespace Shield_Shot.GameplayCore.Field
                 $"Seed: {seed}, Requested: {targetCount}, Generated: {wallRects.Count}");
         }
 
-        /// <summary>외곽 벽 생성기를 연결해 비어 있는 참조를 채우고 타일링 설정을 가져온다.</summary>
+        /// <summary>외곽 벽 생성기를 연결해 비어 있는 참조를 채운다. 연결된 동안 타일링은 외곽 벽의 설정을 따른다.</summary>
         public void ConfigureFromBoundaryBuilder(ArenaBoundaryBuilder boundaryBuilder)
         {
             if (boundaryBuilder == null)
@@ -219,26 +222,38 @@ namespace Shield_Shot.GameplayCore.Field
                 _generatedWallLayerName = _boundaryBuilder.GeneratedWallLayerName;
             }
 
-            if (_boundaryBuilder != null)
+            if (_spawnPointProvider == null)
             {
-                _fitGeneratedWallMaterialTiling = _boundaryBuilder.FitGeneratedWallMaterialTiling;
-                _wallMaterialWorldUnitsPerTile = _boundaryBuilder.WallMaterialWorldUnitsPerTile;
+                _spawnPointProvider = transform.root.GetComponentInChildren<ArenaSpawnPointProvider>(true);
+            }
+
+            if (_spawnPointProvider == null)
+            {
+                _spawnPointProvider = FindFirstObjectByType<ArenaSpawnPointProvider>();
             }
         }
 
+        // 등장 칸은 ArenaSpawnPointProvider에서 읽고, _reservedCells는 그 밖에 더 비워 둘 칸이다.
         private List<Vector2Int> CollectValidReservedCells()
         {
-            List<Vector2Int> validCells = new();
+            List<Vector2Int> candidateCells = new();
 
-            if (_reservedCells == null)
+            if (_spawnPointProvider != null)
             {
-                return validCells;
+                _spawnPointProvider.CollectSpawnCells(candidateCells);
             }
 
-            for (int i = 0; i < _reservedCells.Length; i++)
+            if (_reservedCells != null)
             {
-                Vector2Int reservedCell = _reservedCells[i];
-                if (_fieldGrid.IsValidCell(reservedCell))
+                candidateCells.AddRange(_reservedCells);
+            }
+
+            List<Vector2Int> validCells = new();
+
+            for (int i = 0; i < candidateCells.Count; i++)
+            {
+                Vector2Int reservedCell = candidateCells[i];
+                if (_fieldGrid.IsValidCell(reservedCell) && !validCells.Contains(reservedCell))
                 {
                     validCells.Add(reservedCell);
                 }
@@ -247,82 +262,36 @@ namespace Shield_Shot.GameplayCore.Field
             return validCells;
         }
 
-        private void CreateWall(int index, RectInt wallRect)
+        private GeneratedWallStyle ResolveWallStyle()
         {
-            Vector3 localScale = GetWallLocalScale(wallRect);
-            GameObject wall = GeneratedWallFactory.Create(
+            bool fitMaterialTiling = _boundaryBuilder != null
+                ? _boundaryBuilder.FitGeneratedWallMaterialTiling
+                : _fitGeneratedWallMaterialTiling;
+            float worldUnitsPerTile = _boundaryBuilder != null
+                ? _boundaryBuilder.WallMaterialWorldUnitsPerTile
+                : _wallMaterialWorldUnitsPerTile;
+
+            return GeneratedWallFactory.ResolveStyle(
+                _overrideGeneratedWallLayer,
+                _generatedWallLayerName,
+                fitMaterialTiling,
+                worldUnitsPerTile,
+                nameof(ArenaRandomReflectWallBuilder));
+        }
+
+        private void CreateWall(int index, RectInt wallRect, in GeneratedWallStyle style)
+        {
+            CellGrid cells = _fieldGrid.Cells;
+            Vector2 center = cells.RectCenter(wallRect);
+            Vector2 size = cells.RectSize(wallRect);
+
+            GeneratedWallFactory.Create(
                 _wallPrefab,
                 _wallRoot,
                 $"{GeneratedWallPrefix}{index}_{wallRect.x}_{wallRect.y}_{wallRect.width}x{wallRect.height}",
-                GetWallLocalPosition(wallRect),
-                localScale);
-            ApplyGeneratedWallLayer(wall);
-
-            if (_fitGeneratedWallMaterialTiling)
-            {
-                GeneratedWallFactory.FitMaterialTiling(wall, localScale, _wallMaterialWorldUnitsPerTile);
-            }
-        }
-
-        private Vector3 GetWallLocalPosition(RectInt wallRect)
-        {
-            Vector2 fieldSize = _fieldGrid.FieldWorldSize;
-            Vector2 cellSize = _fieldGrid.CellWorldSize;
-
-            float centerX = -fieldSize.x * 0.5f + (wallRect.x + wallRect.width * 0.5f) * cellSize.x;
-            float centerZ = -fieldSize.y * 0.5f + (wallRect.y + wallRect.height * 0.5f) * cellSize.y;
-
-            return new Vector3(centerX, _wallHeight * 0.5f, centerZ);
-        }
-
-        private Vector3 GetWallLocalScale(RectInt wallRect)
-        {
-            Vector2 cellSize = _fieldGrid.CellWorldSize;
-            return new Vector3(
-                wallRect.width * cellSize.x,
-                _wallHeight,
-                wallRect.height * cellSize.y
-            );
-        }
-
-        private void ApplyGeneratedWallLayer(GameObject wall)
-        {
-            if (!_overrideGeneratedWallLayer || wall == null || string.IsNullOrWhiteSpace(_generatedWallLayerName))
-            {
-                return;
-            }
-
-            int layer = ResolveGeneratedWallLayer();
-            if (layer < 0)
-            {
-                Debug.LogWarning($"[ArenaRandomReflectWallBuilder] Wall layer not found. Requested: {_generatedWallLayerName}");
-                return;
-            }
-
-            GeneratedWallFactory.SetLayer(wall, layer);
-        }
-
-        private int ResolveGeneratedWallLayer()
-        {
-            int configuredLayer = LayerMask.NameToLayer(_generatedWallLayerName);
-            if (configuredLayer >= 0)
-            {
-                return configuredLayer;
-            }
-
-            int pvpWallLayer = LayerMask.NameToLayer("PvpWall");
-            if (pvpWallLayer >= 0)
-            {
-                return pvpWallLayer;
-            }
-
-            int pvpwallLayer = LayerMask.NameToLayer("Pvpwall");
-            if (pvpwallLayer >= 0)
-            {
-                return pvpwallLayer;
-            }
-
-            return LayerMask.NameToLayer("Wall");
+                new Vector3(center.x, _wallHeight * 0.5f, center.y),
+                new Vector3(size.x, _wallHeight, size.y),
+                style);
         }
     }
 }

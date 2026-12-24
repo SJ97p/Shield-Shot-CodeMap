@@ -56,8 +56,6 @@ namespace Shield_Shot.InputSystemV2.Integration
         private IPointerFrameSink runtimePipeline;
 
         private bool externalInputActive;
-        public bool IsExternalInputActive =>
-        externalInputActive;
 
         private UnityPointerInputDriver driver;
 
@@ -79,11 +77,6 @@ namespace Shield_Shot.InputSystemV2.Integration
     AttackTickMarker =
         new ProfilerMarker(
             "Input.V2.AttackTick");
-        public bool IsConfigured
-        {
-            get;
-            private set;
-        }
 
         private void Awake()
         {
@@ -141,7 +134,7 @@ namespace Shield_Shot.InputSystemV2.Integration
 
         /// <summary>필터, 라우터, 제스처 상태를 비우고 무기와 방패에 걸린 입력을 해제한다.</summary>
         [ContextMenu("Reset Input System V2 Runtime")]
-        public void ResetRuntime()
+        private void ResetRuntime()
         {
             viewportBlockFilter?.Reset();
             uiBlockFilter?.Reset();
@@ -160,8 +153,6 @@ namespace Shield_Shot.InputSystemV2.Integration
 
         private void BuildPipeline()
         {
-            IsConfigured = false;
-
             Rect fallbackViewport =
                 new Rect(
                     0f,
@@ -173,15 +164,22 @@ namespace Shield_Shot.InputSystemV2.Integration
                 new ScreenPointerViewportProvider(
                     in fallbackViewport);
 
-            CombatInputLayout initialCombatLayout =
-                new CombatInputLayout(
-                    splitDirection,
-                    splitRatio,
-                    isInverted);
+            /*
+             * 조립 전에 ApplyCombatLayout으로 받은 배치가 있으면 그대로 쓰고,
+             * 없을 때만 인스펙터 값으로 시작한다.
+             */
+            if (runtimeLayoutProvider == null)
+            {
+                CombatInputLayout initialCombatLayout =
+                    new CombatInputLayout(
+                        splitDirection,
+                        splitRatio,
+                        isInverted);
 
-            runtimeLayoutProvider =
-                new RuntimeCombatInputLayoutProvider(
-                    in initialCombatLayout);
+                runtimeLayoutProvider =
+                    new RuntimeCombatInputLayoutProvider(
+                        in initialCombatLayout);
+            }
 
             ICombatInputLayoutProvider layoutProvider =
                 runtimeLayoutProvider;
@@ -297,14 +295,12 @@ namespace Shield_Shot.InputSystemV2.Integration
 
             driver.SetPipeline(
                 runtimePipeline);
-
-            IsConfigured = true;
         }
         /// <summary>실제 입력 수집을 멈추고 초기화한 뒤 외부 샘플을 받는 상태로 바꾼다.</summary>
         public void BeginExternalInput()
         {
-            if (!IsConfigured ||
-                runtimePipeline == null)
+            // 조립이 끝까지 가지 못했으면 처리 흐름이 없다.
+            if (runtimePipeline == null)
             {
                 throw new System.InvalidOperationException(
                     "Input System V2 Runtime is not configured.");
@@ -376,22 +372,25 @@ namespace Shield_Shot.InputSystemV2.Integration
             }
         }
 
-        /// <summary>분할 배치를 인스펙터 값에 저장하고, 조립된 상태면 이후 입력 판정에 반영한다.</summary>
+        /// <summary>분할 배치를 이후 입력 판정에 반영하며, 조립 전에 받은 배치는 조립할 때 처음 값이 된다.</summary>
         public void ApplyCombatLayout(
     in CombatInputLayout layout)
         {
             /*
-             * Inspector와 저장 데이터에도 현재 적용값을 남긴다.
+             * 적용된 배치의 원본은 Provider 하나다.
+             * Awake 이전에 호출됐다면 Provider를 먼저 만들어 두고,
+             * 이후 BuildPipeline이 그것을 그대로 쓴다.
              */
-            splitDirection = layout.SplitDirection;
-            splitRatio = layout.SplitRatio;
-            isInverted = layout.IsInverted;
+            if (runtimeLayoutProvider == null)
+            {
+                runtimeLayoutProvider =
+                    new RuntimeCombatInputLayoutProvider(
+                        in layout);
 
-            /*
-             * Awake 이전에 호출됐다면 serialized field만 변경한다.
-             * 이후 BuildPipeline에서 해당 값으로 Provider가 생성된다.
-             */
-            runtimeLayoutProvider?.Apply(
+                return;
+            }
+
+            runtimeLayoutProvider.Apply(
                 in layout);
         }
 

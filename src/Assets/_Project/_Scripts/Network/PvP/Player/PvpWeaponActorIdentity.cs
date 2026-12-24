@@ -22,18 +22,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
         private bool _spawnPoseApplied;
 
-        /// <summary>현재 위치와 크기를 생성 자세로 삼아 주인과 진영을 기록한다.</summary>
-        public void Initialize(PlayerRef owner, PlayerSide side)
-        {
-            Initialize(owner, side, new Pose(transform.position, transform.rotation), transform.localScale.x);
-        }
-
-        /// <summary>주인, 진영, 생성 자세를 기록하고 현재 크기는 유지한다.</summary>
-        public void Initialize(PlayerRef owner, PlayerSide side, Pose spawnPose)
-        {
-            Initialize(owner, side, spawnPose, transform.localScale.x);
-        }
-
         /// <summary>주인, 진영, 생성 위치와 크기를 동기화 값에 기록하고 바로 적용한다.</summary>
         public void Initialize(PlayerRef owner, PlayerSide side, Pose spawnPose, float spawnScale)
         {
@@ -54,18 +42,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             ApplyPvpWeaponLayer();
             ApplyNetworkSpawnPose();
             RenameForDebug();
-
-            Debug.Log(
-                $"[PvpWeaponActorIdentity] Spawned. " +
-                $"Owner: {Owner}, " +
-                $"Side: {Side}, " +
-                $"HasInputAuthority: {Object.HasInputAuthority}, " +
-                $"HasStateAuthority: {Object.HasStateAuthority}, " +
-                $"SpawnPoseInitialized: {SpawnPoseInitialized}, " +
-                $"Position: {transform.position}, " +
-                $"NetworkSpawnPosition: {SpawnPosition}");
-
-            LogColliderDiagnostics();
         }
 
         /// <summary>생성 자세가 아직 적용되지 않았으면 한 번 적용한다.</summary>
@@ -139,26 +115,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         private static bool IsPlayerHitbox(Transform candidate)
         {
             return candidate.name == PlayerHitboxName || candidate.CompareTag(PlayerHitboxName);
-        }
-
-        private void LogColliderDiagnostics()
-        {
-            Collider[] colliders = GetComponentsInChildren<Collider>(true);
-            Debug.Log(
-                $"[PvpWeaponActorIdentity] Collider diagnostics. Actor: {name}, Owner/Side: {Owner}/{Side}, Count: {colliders.Length}");
-
-            for (int i = 0; i < colliders.Length; i++)
-            {
-                Collider collider = colliders[i];
-                if (collider == null)
-                {
-                    continue;
-                }
-
-                int layer = collider.gameObject.layer;
-                Debug.Log(
-                    $"[PvpWeaponActorIdentity] Collider[{i}]. Actor: {name}, Collider: {collider.name}, Layer: {LayerMask.LayerToName(layer)}({layer}), IsTrigger: {collider.isTrigger}, Enabled: {collider.enabled}, BoundsCenter: {collider.bounds.center}, BoundsSize: {collider.bounds.size}");
-            }
         }
 
         private void RenameForDebug()

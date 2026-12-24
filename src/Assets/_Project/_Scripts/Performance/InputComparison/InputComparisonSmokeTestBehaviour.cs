@@ -291,7 +291,8 @@ namespace Shield_Shot.Performance.InputComparison
 
         private void AbortBatch(
             BenchmarkInputVersion version,
-            int runIndex)
+            int runIndex,
+            string reason)
         {
             batchAborted = true;
             sequencePlayer.Stop();
@@ -299,8 +300,25 @@ namespace Shield_Shot.Performance.InputComparison
             Debug.LogError(
                 $"[Input Batch Comparison] Aborted | Version: {version} | " +
                 $"Run: {runIndex + 1} | " +
-                "The sequence did not play to the end.",
+                reason,
                 this);
+        }
+
+        private static bool TryFindInvalidMarker(
+            IReadOnlyList<ProfilerMetricSummary> summaries,
+            out string markerName)
+        {
+            for (int index = 0; index < summaries.Count; index++)
+            {
+                if (!summaries[index].IsValid)
+                {
+                    markerName = summaries[index].MarkerName;
+                    return true;
+                }
+            }
+
+            markerName = null;
+            return false;
         }
 
         private IEnumerator RunVersionBatch(
@@ -342,7 +360,10 @@ namespace Shield_Shot.Performance.InputComparison
                 catch (Exception exception)
                 {
                     Debug.LogException(exception, this);
-                    AbortBatch(version, runIndex);
+                    AbortBatch(
+                        version,
+                        runIndex,
+                        "The sequence could not be started.");
                     yield break;
                 }
 
@@ -354,7 +375,10 @@ namespace Shield_Shot.Performance.InputComparison
                 // 끊긴 회차는 측정으로 세지 않고 비교 전체를 멈춘다.
                 if (!sequencePlayer.LastPlaybackCompleted)
                 {
-                    AbortBatch(version, runIndex);
+                    AbortBatch(
+                        version,
+                        runIndex,
+                        "The sequence did not play to the end.");
                     yield break;
                 }
 
@@ -363,6 +387,20 @@ namespace Shield_Shot.Performance.InputComparison
 
                 IReadOnlyList<ProfilerMetricSummary> summaries =
                     recorderSession.StopAndCollect();
+
+                // 마커가 등록되지 않은 측정은 0으로 남기지 않고 비교 전체를 멈춘다.
+                // 준비 회차는 마커를 처음 만드는 회차일 수 있어 보지 않는다.
+                if (!isWarmup &&
+                    TryFindInvalidMarker(
+                        summaries,
+                        out string invalidMarkerName))
+                {
+                    AbortBatch(
+                        version,
+                        runIndex,
+                        $"Profiler marker was not found: {invalidMarkerName}");
+                    yield break;
+                }
 
                 if (!isWarmup)
                 {
@@ -483,6 +521,16 @@ namespace Shield_Shot.Performance.InputComparison
             for (int index = 0; index < summaries.Count; index++)
             {
                 ProfilerMetricSummary summary = summaries[index];
+
+                if (!summary.IsValid)
+                {
+                    builder.AppendLine()
+                        .Append("  - ")
+                        .Append(summary.MarkerName)
+                        .Append(" | NOT RECORDED: profiler marker was not found");
+                    continue;
+                }
+
                 totalMarkerMilliseconds += summary.TotalMilliseconds;
 
                 builder.AppendLine()

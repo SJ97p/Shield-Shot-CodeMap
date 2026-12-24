@@ -1,53 +1,37 @@
 using System.Collections.Generic;
-using System.Linq;
+using Fusion;
 
 namespace Shield_Shot.GameplayCore.Network.Match
 {
-    /// <summary>성사된 매치의 세션, 씬, 모드와 참가자 정보를 담는다.</summary>
+    /// <summary>성사된 매치의 참가자와 배정된 진영을 담는다.</summary>
     public sealed class MatchContext
     {
         private readonly List<MatchPlayerInfo> _players = new();
 
-        public string MatchId { get; }
-        public string SessionName { get; }
-        public string SceneName { get; }
-        public MatchMode MatchMode { get; }
-
         public IReadOnlyList<MatchPlayerInfo> Players => _players;
 
-        public MatchContext(
-            string matchId,
-            string sessionName,
-            string sceneName,
-            MatchMode matchMode,
-            IEnumerable<MatchPlayerInfo> players)
+        public MatchContext(IEnumerable<MatchPlayerInfo> players)
         {
-            MatchId = matchId;
-            SessionName = sessionName;
-            SceneName = sceneName;
-            MatchMode = matchMode;
-
             if (players != null)
             {
                 _players.AddRange(players);
             }
         }
 
-        /// <summary>지정한 진영의 참가자 정보를 찾아 주고, 없으면 false를 준다.</summary>
-        public bool TryGetPlayerBySide(PlayerSide side, out MatchPlayerInfo playerInfo)
+        /// <summary>그 플레이어에게 배정된 진영을 주고, 참가자가 아니면 false와 없음을 준다.</summary>
+        public bool TryGetSide(PlayerRef player, out PlayerSide side)
         {
-            playerInfo = _players.FirstOrDefault(player => player.Side == side);
-            return playerInfo != null;
-        }
+            for (int i = 0; i < _players.Count; i++)
+            {
+                if (_players[i].PlayerRef == player)
+                {
+                    side = _players[i].Side;
+                    return true;
+                }
+            }
 
-        /// <summary>내 진영의 반대편 참가자 정보를 찾아 주고, 없으면 false를 준다.</summary>
-        public bool TryGetOpponent(PlayerSide localSide, out MatchPlayerInfo opponentInfo)
-        {
-            PlayerSide opponentSide = localSide == PlayerSide.Bottom
-                ? PlayerSide.Top
-                : PlayerSide.Bottom;
-
-            return TryGetPlayerBySide(opponentSide, out opponentInfo);
+            side = PlayerSide.None;
+            return false;
         }
     }
 }

@@ -4,7 +4,7 @@
 
 ## 맡은 일
 
-`DefenseInputSample`을 현재 방패의 `ShieldOrbitController` 호출로 번역한다. 하나의 활성 방어 포인터를 추적하고 해제·취소 시 상태를 초기화한다.
+`DefenseInputSample`을 현재 방패의 `ShieldOrbitController` 호출로 번역한다. 먼저 잡은 방어 포인터 하나만 `PointerOwnership`으로 기억해, 잡고 있는 동안 당긴 거리를 회전 속도로 넘기고 해제·취소 시 상태를 초기화한다.
 
 ## 설계 이유
 
@@ -13,3 +13,4 @@
 ## 소스
 
 - `src/Assets/_Project/_Scripts/InputSystemV2/Integration/ShieldDefenseInputAdapter.cs`
+- `src/Assets/_Project/_Scripts/InputSystemV2/Domain/Pointer/PointerOwnership.cs`

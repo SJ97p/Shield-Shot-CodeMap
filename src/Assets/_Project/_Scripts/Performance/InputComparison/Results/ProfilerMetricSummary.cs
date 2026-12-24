@@ -9,6 +9,8 @@ namespace Shield_Shot.Performance.InputComparison
         private const double NanosecondsToMilliseconds = 0.000001d;
 
         public string MarkerName { get; }
+        /// <summary>이 이름의 마커가 프로파일러에 등록되어 기록기가 붙었는지 알려 준다. false면 나머지 값은 측정이 아니다.</summary>
+        public bool IsValid { get; }
         public int ActiveFrameCount { get; }
         public long TotalCallCount { get; }
         public double TotalMilliseconds { get; }
@@ -18,6 +20,7 @@ namespace Shield_Shot.Performance.InputComparison
 
         private ProfilerMetricSummary(
             string markerName,
+            bool isValid,
             int activeFrameCount,
             long totalCallCount,
             double totalMilliseconds,
@@ -26,6 +29,7 @@ namespace Shield_Shot.Performance.InputComparison
             double maximumMilliseconds)
         {
             MarkerName = markerName;
+            IsValid = isValid;
             ActiveFrameCount = activeFrameCount;
             TotalCallCount = totalCallCount;
             TotalMilliseconds = totalMilliseconds;
@@ -34,11 +38,24 @@ namespace Shield_Shot.Performance.InputComparison
             MaximumMilliseconds = maximumMilliseconds;
         }
 
-        /// <summary>호출이 있었던 프레임만 골라 마커의 합계, 평균, 중앙값, 최댓값을 구한다.</summary>
+        /// <summary>호출이 있었던 프레임만 골라 마커의 합계, 평균, 중앙값, 최댓값을 구하며, 기록기가 마커에 붙지 못했으면 유효하지 않은 요약을 준다.</summary>
         public static ProfilerMetricSummary Create(
             string markerName,
             ProfilerRecorder recorder)
         {
+            if (!recorder.Valid)
+            {
+                return new ProfilerMetricSummary(
+                    markerName,
+                    false,
+                    0,
+                    0,
+                    0d,
+                    0d,
+                    0d,
+                    0d);
+            }
+
             var samples =
                 new List<ProfilerRecorderSample>(recorder.Capacity);
             recorder.CopyTo(samples);
@@ -75,6 +92,7 @@ namespace Shield_Shot.Performance.InputComparison
 
             return new ProfilerMetricSummary(
                 markerName,
+                true,
                 activeFrameCount,
                 totalCallCount,
                 totalMilliseconds,

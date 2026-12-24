@@ -20,7 +20,7 @@ SceneFlowManager
 → SceneTransitionData
 → 로딩 씬
 → 대상 씬 컨트롤러 (BaseSceneController 상속)
-→ 전환 데이터로 초기화
+→ 이 씬을 목적지로 한 전환 데이터만 받아 초기화 (없으면 빈 데이터)
 → 진입
 ```
 
@@ -32,5 +32,5 @@ SceneFlowManager
 ## 코드에서 확인할 수 있는 지점
 
 - `SceneFlowManager`: 씬 전환 진입점
-- `SceneTransitionData`: 씬 사이에 넘기는 데이터
+- `SceneTransitionData`: 목적지 씬과 씬 사이에 넘기는 데이터
 - `BaseSceneController`와 씬별 컨트롤러(`LoadingSceneController`, `PvpBattleSceneController` 등)

@@ -5,12 +5,11 @@ using System;
 
 namespace Shield_Shot.Settings
 {
-    /// <summary>입력, 소리, 화면 설정을 보관하고 저장된 값을 불러오거나 저장한다.</summary>
+    /// <summary>입력과 소리 설정을 보관하고 저장된 값을 불러오거나 저장한다.</summary>
     public class GameSettingsManager : PersistentSingleton<GameSettingsManager>
     {
         [SerializeField] private InputSettings inputSettings = new InputSettings();
         [SerializeField] private SoundSettings soundSettings = new SoundSettings();
-        [SerializeField] private ScreenSettings screenSettings = new ScreenSettings();
 
         private const string InputSplitModeKey = "Input_SplitMode";
 
@@ -21,7 +20,6 @@ namespace Shield_Shot.Settings
         // 외부에서 각 시스템이 자기 세팅만 쏙 빼갈 수 있도록 프로퍼티 제공
         public InputSettings Input => inputSettings;
         public SoundSettings Sound => soundSettings;
-        public ScreenSettings Screen => screenSettings;
 
         public event Action<InputSettings> InputSettingsChanged;
 
@@ -39,9 +37,9 @@ namespace Shield_Shot.Settings
 
         private void LoadSoundSettings()
         {
-            soundSettings.bgmVolume = PlayerPrefs.GetFloat("BGM_Volume", soundSettings.bgmVolume);
-            soundSettings.sfxVolume = PlayerPrefs.GetFloat("SFX_Volume", soundSettings.sfxVolume);
-            soundSettings.uiVolume = PlayerPrefs.GetFloat("UI_Volume", soundSettings.uiVolume);
+            soundSettings.bgmVolume = PlayerPrefs.GetFloat(AudioChannelKeys.Volume(AudioChannel.BGM), soundSettings.bgmVolume);
+            soundSettings.sfxVolume = PlayerPrefs.GetFloat(AudioChannelKeys.Volume(AudioChannel.SFX), soundSettings.sfxVolume);
+            soundSettings.uiVolume = PlayerPrefs.GetFloat(AudioChannelKeys.Volume(AudioChannel.UI), soundSettings.uiVolume);
         }
 
         /// <summary>분할 방식과 비율, 반전 여부가 바뀌었을 때만 PlayerPrefs에 쓰고 변경 이벤트를 알린다.</summary>
@@ -51,7 +49,7 @@ namespace Shield_Shot.Settings
     bool isInverted)
         {
             float safeSplitRatio =
-                SanitizeSplitRatio(splitRatio);
+                InputSettings.SanitizeSplitRatio(splitRatio);
 
             bool hasChanged =
                 inputSettings.splitMode != splitMode ||
@@ -91,21 +89,6 @@ namespace Shield_Shot.Settings
                 inputSettings);
         }
 
-        private static float SanitizeSplitRatio(
-            float splitRatio)
-        {
-            if (float.IsNaN(splitRatio) ||
-                float.IsInfinity(splitRatio))
-            {
-                return 0.5f;
-            }
-
-            return Mathf.Clamp(
-                splitRatio,
-                0.01f,
-                0.99f);
-        }
-
         private void LoadInputSettings()
         {
             int savedSplitMode =
@@ -124,7 +107,7 @@ namespace Shield_Shot.Settings
                     inputSettings.splitRatio);
 
             inputSettings.splitRatio =
-                SanitizeSplitRatio(
+                InputSettings.SanitizeSplitRatio(
                     savedSplitRatio);
 
             inputSettings.isInverted =

@@ -217,7 +217,6 @@ namespace Shield_Shot.InputSystem
 
             InputContext ctx = new InputContext
             {
-                fingerId = touch.fingerId,
                 state = inputState,
                 holdTime = Time.time - touch.startTime,
                 dragVector = touch.currentPosition - touch.startPosition,

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Shield_Shot.Core.Geometry;
 using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Field
@@ -67,12 +68,14 @@ namespace Shield_Shot.GameplayCore.Field
             int layerCount = terrainData.alphamapLayers;
             float[,,] alphamaps = new float[height, width, layerCount];
             int fallbackLayer = ResolveLayerIndex(baseTerrain, 0);
+            Vector3 terrainPosition = terrain.transform.position;
+            Vector3 terrainSize = terrainData.size;
 
             for (int y = 0; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
-                    Vector3 worldPosition = AlphamapToWorldPosition(x, y, width, height, terrain, terrainData);
+                    Vector3 worldPosition = MapSample.ToWorld(x, y, width, height, terrainPosition, terrainSize);
                     TerrainElementType cellTerrain = grid.TryGetCellData(worldPosition, out ElementFieldCellData data)
                         ? data.TerrainElement
                         : baseTerrain;
@@ -90,26 +93,6 @@ namespace Shield_Shot.GameplayCore.Field
             return _layerIndexByTerrain.TryGetValue(terrain, out int layerIndex)
                 ? layerIndex
                 : fallbackLayer;
-        }
-
-        private static Vector3 AlphamapToWorldPosition(
-            int x,
-            int y,
-            int width,
-            int height,
-            Terrain terrain,
-            TerrainData terrainData)
-        {
-            float normalizedX = width > 1 ? x / (float)(width - 1) : 0f;
-            float normalizedZ = height > 1 ? y / (float)(height - 1) : 0f;
-            Vector3 terrainPosition = terrain.transform.position;
-            Vector3 terrainSize = terrainData.size;
-
-            return new Vector3(
-                terrainPosition.x + normalizedX * terrainSize.x,
-                terrainPosition.y,
-                terrainPosition.z + normalizedZ * terrainSize.z
-            );
         }
     }
 }

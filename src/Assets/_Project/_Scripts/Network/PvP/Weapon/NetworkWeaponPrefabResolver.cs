@@ -10,46 +10,17 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         public const string DefaultMainWeaponPrefabName = "Bow1_1_1";
         public const WeaponType DefaultMainWeaponType = WeaponType.Bow;
 
-        private readonly NetworkWeaponManager.NetworkWeaponPrefabEntry[] _weaponPrefabs;
         private readonly string _resourcesFolder;
         private readonly string _nameSuffix;
 
-        public NetworkWeaponPrefabResolver(
-            NetworkWeaponManager.NetworkWeaponPrefabEntry[] weaponPrefabs,
-            string resourcesFolder,
-            string nameSuffix)
+        public NetworkWeaponPrefabResolver(string resourcesFolder, string nameSuffix)
         {
-            _weaponPrefabs = weaponPrefabs;
             _resourcesFolder = resourcesFolder;
             _nameSuffix = nameSuffix;
         }
 
-        /// <summary>Resources 폴더, 종류별 등록 목록 순서로 프리팹을 찾고 없으면 null을 준다.</summary>
+        /// <summary>Resources 폴더에서 무기 프리팹을 찾고, 없으면 기본 주무기 종류에 한해 기본 활을 찾으며 그것도 없으면 null을 준다.</summary>
         public GameObject Resolve(WeaponType type, string weaponId, WeaponItem weaponData)
-        {
-            GameObject prefab = ResolveFromResources(type, weaponId, weaponData);
-            if (prefab != null)
-            {
-                return prefab;
-            }
-
-            if (type == WeaponType.None || _weaponPrefabs == null)
-            {
-                return null;
-            }
-
-            for (int i = 0; i < _weaponPrefabs.Length; i++)
-            {
-                if (_weaponPrefabs[i].Type == type)
-                {
-                    return _weaponPrefabs[i].Prefab;
-                }
-            }
-
-            return null;
-        }
-
-        private GameObject ResolveFromResources(WeaponType type, string weaponId, WeaponItem weaponData)
         {
             if (string.IsNullOrWhiteSpace(_resourcesFolder))
             {
@@ -67,22 +38,8 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return null;
             }
 
-            string networkPrefabName = $"{localPrefabName}{_nameSuffix}";
-            string resourcePath = $"{_resourcesFolder.TrimEnd('/')}/{networkPrefabName}";
-            GameObject prefab = Resources.Load<GameObject>(resourcePath);
-            if (prefab != null)
-            {
-                return prefab;
-            }
-
-            if (type == DefaultMainWeaponType &&
-                !string.Equals(networkPrefabName, DefaultMainWeaponPrefabName, System.StringComparison.Ordinal))
-            {
-                string fallbackPath = $"{_resourcesFolder.TrimEnd('/')}/{DefaultMainWeaponPrefabName}";
-                return Resources.Load<GameObject>(fallbackPath);
-            }
-
-            return null;
+            string defaultPrefabName = type == DefaultMainWeaponType ? DefaultMainWeaponPrefabName : null;
+            return NetworkPrefabResources.Load(_resourcesFolder, localPrefabName, _nameSuffix, defaultPrefabName);
         }
     }
 }

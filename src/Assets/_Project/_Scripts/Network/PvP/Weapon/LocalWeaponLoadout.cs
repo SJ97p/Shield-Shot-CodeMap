@@ -44,7 +44,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             if (PlayerDataManager.Instance == null)
             {
-                Debug.LogWarning("[NetworkWeaponManager] PlayerDataManager is missing.");
+                Debug.LogWarning("[LocalWeaponLoadout] PlayerDataManager is missing.");
                 return;
             }
 
@@ -86,7 +86,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return true;
             }
 
-            Debug.LogWarning($"[NetworkWeaponManager] No PvP prefab for type: {type}, id: {GetWeaponId(item)}. Using the default bow.");
+            Debug.LogWarning($"[LocalWeaponLoadout] No PvP prefab for type: {type}, id: {GetWeaponId(item)}. Using the default bow.");
             return false;
         }
 

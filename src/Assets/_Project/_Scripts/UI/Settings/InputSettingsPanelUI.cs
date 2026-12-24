@@ -1,3 +1,5 @@
+using Shield_Shot.Core.Geometry;
+using Shield_Shot.InputSystem;
 using Shield_Shot.InputSystem.Data;
 using Shield_Shot.Settings;
 using TMPro;
@@ -9,7 +11,14 @@ namespace Shield_Shot.UI
     /// <summary>입력 영역 설정을 미리보기로 편집하고 적용을 누르면 저장한다.</summary>
     public sealed class InputSettingsPanelUI : MonoBehaviour
     {
-        private const float DefaultShieldRatio = 0.5f;
+        private const float DefaultShieldRatio = InputSettings.DefaultSplitRatio;
+
+        // 미리보기는 화면 전체를 나눈 사각형에서 테두리 여백 안쪽만 그린다. 값은 부모 기준 앵커 좌표다.
+        private static readonly Rect PreviewScreenRect = new Rect(0f, 0f, 1f, 1f);
+        private static readonly Vector2 PreviewFrameMin = new Vector2(0.02f, 0.03f);
+        private static readonly Vector2 PreviewFrameMax = new Vector2(0.98f, 0.97f);
+        private const float BoundaryHalfThicknessX = 0.005f;
+        private const float BoundaryHalfThicknessY = 0.008f;
 
         [Header("Direction")]
         [SerializeField] private Button leftRightButton;
@@ -129,18 +138,16 @@ namespace Shield_Shot.UI
 
         private void LoadSavedSettings()
         {
-            if (GameSettingsManager.Instance == null)
+            if (!GameSettingsManager.TryGetInstance(out GameSettingsManager settingsManager))
             {
                 return;
             }
 
-            InputSettings settings = GameSettingsManager.Instance.Input;
+            InputSettings settings = settingsManager.Input;
             draftSplitMode = settings.splitMode;
             draftIsInverted = settings.isInverted;
-            draftShieldRatio = draftIsInverted
-                ? 1f - settings.splitRatio
-                : settings.splitRatio;
-            draftShieldRatio = Mathf.Clamp(draftShieldRatio, 0.3f, 0.7f);
+            draftShieldRatio = InputSettings.ClampSelectableSplitRatio(
+                CombatInputRegions.DefendRatioFromSplit(settings.splitRatio, draftIsInverted));
             RefreshView();
         }
 
@@ -170,7 +177,7 @@ namespace Shield_Shot.UI
 
         private void SetShieldRatio(float value)
         {
-            draftShieldRatio = Mathf.Clamp(value, 0.3f, 0.7f);
+            draftShieldRatio = InputSettings.ClampSelectableSplitRatio(value);
             RefreshView(updateSlider: false);
         }
 
@@ -184,21 +191,17 @@ namespace Shield_Shot.UI
 
         private void ApplyDraft()
         {
-            if (GameSettingsManager.Instance == null)
+            if (!GameSettingsManager.TryGetInstance(out GameSettingsManager settingsManager))
             {
                 Debug.LogWarning("[Input Settings UI] GameSettingsManager를 찾지 못해 적용하지 못했습니다.");
                 return;
             }
 
-            float firstRegionRatio = draftIsInverted
-                ? 1f - draftShieldRatio
-                : draftShieldRatio;
-
-            GameSettingsManager.Instance.SetInputLayout(
+            settingsManager.SetInputLayout(
                 draftSplitMode,
-                firstRegionRatio,
+                CombatInputRegions.SplitRatioFromDefend(draftShieldRatio, draftIsInverted),
                 draftIsInverted);
-            GameSettingsManager.Instance.SaveInputSettings();
+            settingsManager.SaveInputSettings();
         }
 
         private void RefreshView(bool updateSlider = true)
@@ -228,63 +231,81 @@ namespace Shield_Shot.UI
             SetButtonSelected(topBottomButton, !isLeftRight);
             SetButtonSelected(firstRegionButton, !draftIsInverted);
             SetButtonSelected(secondRegionButton, draftIsInverted);
-            RefreshPreview(isLeftRight);
+            RefreshPreview();
         }
 
-        private void RefreshPreview(bool isLeftRight)
+        private void RefreshPreview()
         {
             if (firstRegion == null || secondRegion == null || boundaryLine == null)
             {
                 return;
             }
 
-            float firstRatio = draftIsInverted
-                ? 1f - draftShieldRatio
-                : draftShieldRatio;
+            RectSplitAxis axis = CombatInputRegions.AxisOf(draftSplitMode);
+            float splitRatio = InputSettings.SanitizeSplitRatio(
+                CombatInputRegions.SplitRatioFromDefend(draftShieldRatio, draftIsInverted));
 
-            if (isLeftRight)
+            CombatInputRegions.GetRects(
+                PreviewScreenRect,
+                axis,
+                splitRatio,
+                draftIsInverted,
+                out Rect shieldRect,
+                out Rect attackRect);
+
+            // 미리보기 오브젝트는 첫 쪽과 둘째 쪽 자리에 고정이고, 방패가 어느 쪽인지에 따라 맡는 영역과 글자가 바뀐다.
+            SetRegionInFrame(draftIsInverted ? secondRegion : firstRegion, shieldRect);
+            SetRegionInFrame(draftIsInverted ? firstRegion : secondRegion, attackRect);
+            SetBoundaryLine(axis, RectSplit.Boundary(PreviewScreenRect, axis, splitRatio));
+
+            TMP_Text shieldText = draftIsInverted ? secondRegionText : firstRegionText;
+            TMP_Text attackText = draftIsInverted ? firstRegionText : secondRegionText;
+
+            if (shieldText != null)
             {
-                SetRegion(firstRegion, 0.02f, 0.03f, firstRatio, 0.97f);
-                SetRegion(secondRegion, firstRatio, 0.03f, 0.98f, 0.97f);
-                SetRegion(
-                    boundaryLine,
-                    firstRatio - 0.005f,
-                    0.03f,
-                    firstRatio + 0.005f,
-                    0.97f);
-            }
-            else
-            {
-                SetRegion(firstRegion, 0.02f, 0.03f, 0.98f, firstRatio);
-                SetRegion(secondRegion, 0.02f, firstRatio, 0.98f, 0.97f);
-                SetRegion(
-                    boundaryLine,
-                    0.02f,
-                    firstRatio - 0.008f,
-                    0.98f,
-                    firstRatio + 0.008f);
+                shieldText.text = "방패";
             }
 
-            if (firstRegionText != null)
+            if (attackText != null)
             {
-                firstRegionText.text = draftIsInverted ? "공격" : "방패";
-            }
-
-            if (secondRegionText != null)
-            {
-                secondRegionText.text = draftIsInverted ? "방패" : "공격";
+                attackText.text = "공격";
             }
         }
 
-        private static void SetRegion(
-            RectTransform rect,
-            float minX,
-            float minY,
-            float maxX,
-            float maxY)
+        private void SetBoundaryLine(RectSplitAxis axis, float boundary)
         {
-            rect.anchorMin = new Vector2(minX, minY);
-            rect.anchorMax = new Vector2(maxX, maxY);
+            Vector2 lineMin = PreviewFrameMin;
+            Vector2 lineMax = PreviewFrameMax;
+
+            if (axis == RectSplitAxis.X)
+            {
+                lineMin.x = boundary - BoundaryHalfThicknessX;
+                lineMax.x = boundary + BoundaryHalfThicknessX;
+            }
+            else
+            {
+                lineMin.y = boundary - BoundaryHalfThicknessY;
+                lineMax.y = boundary + BoundaryHalfThicknessY;
+            }
+
+            SetAnchors(boundaryLine, lineMin, lineMax);
+        }
+
+        private static void SetRegionInFrame(RectTransform rect, Rect region)
+        {
+            SetAnchors(
+                rect,
+                Vector2.Max(region.min, PreviewFrameMin),
+                Vector2.Min(region.max, PreviewFrameMax));
+        }
+
+        private static void SetAnchors(
+            RectTransform rect,
+            Vector2 anchorMin,
+            Vector2 anchorMax)
+        {
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
             rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = Vector2.zero;
         }

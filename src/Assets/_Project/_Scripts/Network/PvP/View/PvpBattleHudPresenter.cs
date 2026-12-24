@@ -1,3 +1,4 @@
+using Fusion;
 using TMPro;
 using Shield_Shot.GameplayCore.Network.Match;
 using UnityEngine;
@@ -68,39 +69,20 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return;
             }
 
-            if (_localPlayerSideProvider == null ||
-                !_localPlayerSideProvider.TryGetLocalSide(out PlayerSide localSide))
+            // 플레이어 객체는 접속 뒤에 생성되므로 러너에 등록될 때까지 매번 다시 찾는다.
+            if (!NetworkMatchManager.TryGetCurrentRunner(out NetworkRunner runner))
             {
                 return;
             }
 
-            PvpWeaponHealth[] healths = FindObjectsByType<PvpWeaponHealth>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None
-            );
-
-            for (int i = 0; i < healths.Length; i++)
+            if (_localHealth == null)
             {
-                PvpWeaponHealth health = healths[i];
-                if (health == null)
-                {
-                    continue;
-                }
+                PvpPlayerObjects.TryGetLocal(runner, out _localHealth);
+            }
 
-                PvpWeaponActorIdentity identity = health.GetComponent<PvpWeaponActorIdentity>();
-                if (identity == null)
-                {
-                    continue;
-                }
-
-                if (identity.Side == localSide)
-                {
-                    _localHealth = health;
-                }
-                else
-                {
-                    _opponentHealth = health;
-                }
+            if (_opponentHealth == null)
+            {
+                PvpPlayerObjects.TryGetOpponent(runner, out _opponentHealth);
             }
         }
 
@@ -220,5 +202,3 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         }
     }
 }
-
-

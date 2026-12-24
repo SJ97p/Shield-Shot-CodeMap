@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Shield_Shot.InputSystemV2.Gestures.Application
 {
-    /// <summary>포인터별 시작 위치와 직전 위치를 추적해 샘플을 제스처로 바꾼다.</summary>
+    /// <summary>포인터별 시작 위치와 시작 시각을 기억해 샘플을 제스처로 바꾼다.</summary>
     public sealed class PointerGestureTracker
         : IPointerSampleSink
     {
@@ -92,8 +92,7 @@ namespace Shield_Shot.InputSystemV2.Gestures.Application
                     pointer: key,
                     phase: PointerGesturePhase.Began,
                     startPosition: tracked.StartPosition,
-                    previousPosition: tracked.CurrentPosition,
-                    currentPosition: tracked.CurrentPosition,
+                    currentPosition: tracked.StartPosition,
                     startTimestamp: tracked.StartTimestamp,
                     timestamp: sample.Timestamp);
 
@@ -116,15 +115,9 @@ namespace Shield_Shot.InputSystemV2.Gestures.Application
                     pointer: key,
                     phase: PointerGesturePhase.Changed,
                     startPosition: tracked.StartPosition,
-                    previousPosition: tracked.CurrentPosition,
                     currentPosition: sample.ScreenPosition,
                     startTimestamp: tracked.StartTimestamp,
                     timestamp: sample.Timestamp);
-
-            tracked.CurrentPosition =
-                sample.ScreenPosition;
-
-            trackedGestures[key] = tracked;
 
             next.Receive(in gesture);
         }
@@ -148,7 +141,6 @@ namespace Shield_Shot.InputSystemV2.Gestures.Application
                     pointer: key,
                     phase: finalPhase,
                     startPosition: tracked.StartPosition,
-                    previousPosition: tracked.CurrentPosition,
                     currentPosition: sample.ScreenPosition,
                     startTimestamp: tracked.StartTimestamp,
                     timestamp: sample.Timestamp);
@@ -156,18 +148,16 @@ namespace Shield_Shot.InputSystemV2.Gestures.Application
             next.Receive(in gesture);
         }
 
-        private struct TrackedGesture
+        private readonly struct TrackedGesture
         {
-            public Vector2 StartPosition;
-            public Vector2 CurrentPosition;
-            public double StartTimestamp;
+            public readonly Vector2 StartPosition;
+            public readonly double StartTimestamp;
 
             public TrackedGesture(
                 Vector2 startPosition,
                 double startTimestamp)
             {
                 StartPosition = startPosition;
-                CurrentPosition = startPosition;
                 StartTimestamp = startTimestamp;
             }
         }

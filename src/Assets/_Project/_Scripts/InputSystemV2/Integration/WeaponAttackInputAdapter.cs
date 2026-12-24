@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Shield_Shot.GameplayCore.Augment;
 using Shield_Shot.GameplayCore.Weapon;
 using Shield_Shot.GameplayCore.Weapon.Core;
@@ -17,11 +16,13 @@ namespace Shield_Shot.InputSystemV2.Integration
         [SerializeField]
         private WeaponManager weaponManager;
 
-        private readonly Dictionary<PointerKey, ActiveWeaponInput>
-            activeInputs =
-                new Dictionary<PointerKey, ActiveWeaponInput>(2);
+        // 공격 영역을 먼저 잡은 포인터 하나만 무기를 움직인다. 주인이 있을 때만 activeInput이 있다.
+        private readonly PointerOwnership pointerOwner =
+            new PointerOwnership();
 
-        /// <summary>포인터별로 시작 때의 무기를 기억해 조준과 충전을 적용하고, 발사하거나 취소한다.</summary>
+        private ActiveWeaponInput activeInput;
+
+        /// <summary>먼저 잡은 포인터 하나의 시작 때 무기를 기억해 조준과 충전을 적용하고, 발사하거나 취소한다.</summary>
         public void Receive(
             in AttackInputSample sample)
         {
@@ -46,44 +47,33 @@ namespace Shield_Shot.InputSystemV2.Integration
             }
         }
 
-        /// <summary>진행 중인 모든 입력의 무기를 비활성화하고 기록을 비운다.</summary>
+        /// <summary>진행 중인 입력의 무기를 비활성화하고 기록을 비운다.</summary>
         public void ResetInput()
         {
-            foreach (KeyValuePair<PointerKey, ActiveWeaponInput> entry
-                     in activeInputs)
-            {
-                entry.Value.Weapon?.Deactivate();
-            }
-
-            activeInputs.Clear();
+            activeInput?.Weapon?.Deactivate();
+            ClearActiveInput();
         }
 
         private void Update()
         {
-            if (AugmentPopupUI.IsOpen ||
-                Time.timeScale <= 0f)
+            if (activeInput == null ||
+                !CanDriveWeapon())
             {
                 return;
             }
 
-            foreach (KeyValuePair<PointerKey, ActiveWeaponInput> entry
-                     in activeInputs)
+            WeaponBase weapon = activeInput.Weapon;
+
+            if (IsSwappedOut(weapon) ||
+                !activeInput.UsesStayHandling)
             {
-                ActiveWeaponInput activeInput = entry.Value;
-                WeaponBase weapon = activeInput.Weapon;
-
-                if (IsSwappedOut(weapon) ||
-                    !activeInput.UsesStayHandling)
-                {
-                    continue;
-                }
-
-                activeInput.ElapsedTime += Time.unscaledDeltaTime;
-                weapon.HandleInputStay(
-                    CreateLegacyStayContext(
-                        entry.Key,
-                        activeInput));
+                return;
             }
+
+            activeInput.ElapsedTime += Time.unscaledDeltaTime;
+            weapon.HandleInputStay(
+                CreateLegacyStayContext(
+                    activeInput));
         }
 
         private void OnDisable()
@@ -99,12 +89,25 @@ namespace Shield_Shot.InputSystemV2.Integration
                 return;
             }
 
-            if (activeInputs.TryGetValue(
-                    sample.Pointer,
-                    out ActiveWeaponInput previousInput))
+            if (pointerOwner.HasOwner)
             {
-                previousInput.Weapon?.Deactivate();
-                activeInputs.Remove(sample.Pointer);
+                bool isSamePointer =
+                    pointerOwner.IsOwner(sample.Pointer);
+
+                // 먼저 잡은 포인터가 무기를 움직이는 동안 다른 포인터의 시작은 받지 않는다.
+                // 그 무기가 교체돼 더는 입력을 받지 않으면 새 포인터에 넘긴다.
+                if (!isSamePointer &&
+                    !IsSwappedOut(activeInput.Weapon))
+                {
+                    return;
+                }
+
+                if (isSamePointer)
+                {
+                    activeInput.Weapon?.Deactivate();
+                }
+
+                ClearActiveInput();
             }
 
             WeaponBase weapon =
@@ -115,15 +118,13 @@ namespace Shield_Shot.InputSystemV2.Integration
                 return;
             }
 
-            ActiveWeaponInput activeInput =
+            pointerOwner.TryAcquire(sample.Pointer);
+
+            activeInput =
                 new ActiveWeaponInput(
                     weapon,
                     sample.Timestamp);
             activeInput.UpdateState(in sample);
-
-            activeInputs.Add(
-                sample.Pointer,
-                activeInput);
 
             if (activeInput.UsesStayHandling)
             {
@@ -138,22 +139,21 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void ApplyState(
             in AttackInputSample sample)
         {
-            if (!activeInputs.TryGetValue(
-                    sample.Pointer,
-                    out ActiveWeaponInput activeInput))
+            if (!pointerOwner.IsOwner(sample.Pointer))
             {
                 return;
             }
 
             if (IsSwappedOut(activeInput.Weapon))
             {
-                activeInputs.Remove(sample.Pointer);
+                ClearActiveInput();
                 return;
             }
 
             activeInput.UpdateState(in sample);
 
-            if (activeInput.UsesStayHandling)
+            if (activeInput.UsesStayHandling ||
+                !CanDriveWeapon())
             {
                 return;
             }
@@ -166,21 +166,28 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void Release(
             in AttackInputSample sample)
         {
-            if (!activeInputs.TryGetValue(
-                    sample.Pointer,
-                    out ActiveWeaponInput activeInput))
+            if (!pointerOwner.IsOwner(sample.Pointer))
             {
                 return;
             }
 
-            activeInputs.Remove(
-                sample.Pointer);
+            ActiveWeaponInput releasedInput =
+                activeInput;
+
+            ClearActiveInput();
 
             WeaponBase weapon =
-                activeInput.Weapon;
+                releasedInput.Weapon;
 
             if (IsSwappedOut(weapon))
             {
+                return;
+            }
+
+            // 막힌 동안 뗀 입력은 발사하지 않지만, 조준과 충전은 풀어야 한다.
+            if (!CanDriveWeapon())
+            {
+                weapon.Deactivate();
                 return;
             }
 
@@ -198,7 +205,7 @@ namespace Shield_Shot.InputSystemV2.Integration
             InputContext legacyContext =
                 CreateLegacyReleaseContext(
                     in sample,
-                    activeInput.StartTimestamp);
+                    releasedInput.StartTimestamp);
 
             weapon.HandleInputUp(
                 legacyContext);
@@ -207,15 +214,29 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void Cancel(
             PointerKey pointer)
         {
-            if (!activeInputs.TryGetValue(
-                    pointer,
-                    out ActiveWeaponInput activeInput))
+            if (!pointerOwner.IsOwner(pointer))
             {
                 return;
             }
 
-            activeInputs.Remove(pointer);
-            activeInput.Weapon?.Deactivate();
+            ActiveWeaponInput canceledInput =
+                activeInput;
+
+            ClearActiveInput();
+            canceledInput.Weapon?.Deactivate();
+        }
+
+        private void ClearActiveInput()
+        {
+            activeInput = null;
+            pointerOwner.Release();
+        }
+
+        // 증강 창이 열려 있거나 시간이 멈춘 동안에는 누르는 동안의 처리, 조준·충전 적용, 발사를 모두 막는다.
+        private static bool CanDriveWeapon()
+        {
+            return !AugmentPopupUI.IsOpen &&
+                   Time.timeScale > 0f;
         }
 
         // 누르는 사이 교체된 무기는 교체할 때 이미 해제됐으므로 남은 입력을 받지 않는다.
@@ -232,9 +253,6 @@ namespace Shield_Shot.InputSystemV2.Integration
         {
             return new InputContext
             {
-                fingerId =
-                    sample.Pointer.PointerId,
-
                 state =
                     ConvertChargeState(
                         sample.ChargeState),
@@ -255,18 +273,16 @@ namespace Shield_Shot.InputSystemV2.Integration
         }
 
         private static InputContext CreateLegacyStayContext(
-            PointerKey pointer,
-            ActiveWeaponInput activeInput)
+            ActiveWeaponInput heldInput)
         {
             return new InputContext
             {
-                fingerId = pointer.PointerId,
                 state = ConvertChargeState(
-                    activeInput.ChargeState),
-                holdTime = activeInput.ElapsedTime,
-                dragVector = activeInput.AimVector,
+                    heldInput.ChargeState),
+                holdTime = heldInput.ElapsedTime,
+                dragVector = heldInput.AimVector,
                 totalDistance =
-                    activeInput.AimVector.magnitude
+                    heldInput.AimVector.magnitude
             };
         }
 

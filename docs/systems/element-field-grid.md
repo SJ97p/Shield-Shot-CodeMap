@@ -10,23 +10,24 @@
 
 - 불 화살이 풀을 지나가면 더 넓게 번집니다.
 - 바람과 사막이 만나면 열풍처럼 화염 지대가 생깁니다.
-- 얼음 화살은 물웅덩이를 얼려 몬스터를 느리게 합니다. 이때 맞은 한 칸이나 원형 범위가 아니라 **서로 이어진 물웅덩이 전체**가 하나의 지형처럼 얼어야 합니다.
+- 얼음 화살은 물웅덩이를 얼려 그 위의 몬스터를 빙결시키고, 빙결이 끝난 얼음 지형은 몬스터를 느리게 합니다. 이때 맞은 한 칸이나 원형 범위가 아니라 **서로 이어진 물웅덩이 전체**가 하나의 지형처럼 얼어야 합니다. 빙결 중인 곳에 얼음이 또 들어오면 둔화로 바뀌지 않고 빙결이 이어집니다.
+- 같은 칸에서 시작한 같은 반응의 확산은 끝까지 퍼진 뒤에만 다시 시작합니다.
 - 속성 화살이 지나간 자리는 칸에 남아 다음 화살에도 영향을 줍니다. 화살이 바꾼 전장이 다시 다음 화살을 바꿉니다.
 
 ## 구조 — 규칙을 지키려고 만든 구조
 
 반응을 넣으려면 전장 어디에 어떤 상태가 남아 있는지 알아야 했습니다. 판정은 데이터로 하고, 보이는 것은 따로 그립니다.
 
-`ElementFieldGrid`는 `ElementFieldCellData[,]` 배열에 칸마다 지형과 속성 상태를 기록합니다. 화살이 지나가면 월드 좌표를 칸 좌표로 바꿔 `Paint`하고, 속성끼리 만났을 때의 반응은 `ElementReactionResolver`가 따로 판정합니다. 반응 결과는 효과·상태이상·연출이 읽습니다.
+`ElementFieldGrid`는 `ElementFieldCellData[,]` 배열에 칸마다 지형과 속성 상태를 기록합니다. 화살이 지나가면 월드 좌표를 칸 좌표로 바꿔(`CellGrid`) `Paint`합니다. 속성끼리 만났을 때의 반응은 `ElementReactionResolver`가 따로 판정하고, `ElementFieldReactionPainter`가 그 결과를 칸에 적용합니다. 반응 결과는 효과·상태이상·연출이 읽습니다. 칸이 몬스터에게 거는 상태 이상은 `ElementFieldStatusRule`이 정하고, 같은 상태 이상이 다시 걸리면 `StatusEffectState`가 남은 총 피해가 큰 쪽을 남깁니다.
 
 ```text
 화살 이동
   ↓
 WorldToCell
   ↓
-ElementFieldCellData[,] 갱신
-  ↓
 지형·속성 반응 계산 (ElementReactionResolver)
+  ↓
+ElementFieldCellData[,] 갱신
   ↓
 몬스터 효과 · 상태이상 · VFX 표현
 ```
@@ -36,7 +37,7 @@ ElementFieldCellData[,] 갱신
 - **문제:** 처음에는 전장 모든 칸에 GameObject와 Collider를 두는 방식을 검토했습니다. 많은 칸이 화살과 계속 충돌을 확인하면 모바일에서 부담이 커지고, 반응 규칙을 디버깅할 범위도 넓어지며, 피벗 기준 판정 때문에 모서리·경계에서 어긋남도 생겼습니다.<br>
   **해결:** 화살·몬스터·벽의 물리 충돌은 그대로 두고, 속성 필드와 지형 반응만 칸 데이터 기준으로 판정하게 나눴습니다. 디버그용 칸 오브젝트는 선택적으로 만들 수 있지만, 판정은 오브젝트나 칸 Collider에 의존하지 않습니다.
 - **문제:** 얼음 화살이 닿은 물웅덩이를 어디까지 얼릴지 기준이 필요했습니다. 거리로 자르면 물 사이에 다른 지형이 있어도 범위 안의 칸을 함께 얼려, 물 지형의 실제 연결 관계를 표현할 수 없었습니다.<br>
-  **해결:** `FreezeConnectedWaterTerrain`에서 처음 맞은 칸부터 상·하·좌·우의 아직 방문하지 않은 물 칸만 차례로 탐색(BFS Flood Fill)해, 연결된 웅덩이 전체를 얼음 지형으로 바꾸고 얼음 속성·지속 시간·감속·시각화를 함께 갱신했습니다.
+  **해결:** `FreezeConnectedWaterTerrain`에서 처음 맞은 칸부터 상·하·좌·우의 아직 방문하지 않은 물 칸만 차례로 탐색(BFS Flood Fill)해, 연결된 웅덩이 전체를 얼음 지형으로 바꾸고 얼음 속성·지속 시간·반응 기록을 함께 갱신하고 시각화에 알렸습니다.
 
 ```text
 얼음 화살이 물 칸에 적중
@@ -57,7 +58,10 @@ ElementFieldCellData[,] 갱신
 ## 코드에서 확인할 수 있는 지점
 
 - `ElementFieldGrid`: 좌표 변환, 칸 데이터, `Paint`/`PaintCircle`
+- `CellGrid`: 월드 평면과 칸 좌표를 바꾸는 계산
 - `ElementFieldReactionPainter`: 번지는 반응, 연결된 물 영역 동결
 - `ElementFieldCellData`: 칸별 지형·속성 상태
-- `ElementReactionResolver`: 속성과 지형의 반응 판정
+- `ElementReactionResolver`: 속성과 지형의 반응 판정, 확산을 시작하고 퍼뜨릴 수 있는 조건
+- `ElementFieldEffectSystem`, `ElementFieldTargetSampler`, `ElementFieldStatusRule`: 몬스터가 밟은 칸 찾기와 그 칸이 거는 상태 이상
+- `StatusEffectState`: 상태 이상의 갱신, 주기 피해 횟수, 이동 배율 계산
 - `ElementFieldVisualController`: 데이터 변경을 시각 효과로 표현

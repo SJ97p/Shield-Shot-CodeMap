@@ -42,7 +42,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         /// <summary>입력 권한 측이면 내 방패 ID를 권한 측에 보내고, 정보가 준비됐으면 방패를 만든다.</summary>
         public override void Spawned()
         {
-            Debug.Log($"[ShieldSpawnSetup] Spawned\n" +
+            Debug.Log($"[NetworkShieldSpawnSetup] Spawned\n" +
                       $"  HasInputAuthority  = {Object.HasInputAuthority}\n" +
                       $"  HasStateAuthority  = {Object.HasStateAuthority}\n" +
                       $"  LocalPlayer        = {Runner.LocalPlayer}\n" +
@@ -50,13 +50,13 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             if (_shieldMountPoint == null)
             {
-                Debug.LogError("[ShieldSpawnSetup] Shield Mount Point is missing.");
+                Debug.LogError("[NetworkShieldSpawnSetup] Shield Mount Point is missing.");
                 return;
             }
 
             if (_playerOrbitCenter == null)
             {
-                Debug.LogWarning("[ShieldSpawnSetup] Player Orbit Center is missing. Using root transform.");
+                Debug.LogWarning("[NetworkShieldSpawnSetup] Player Orbit Center is missing. Using root transform.");
                 _playerOrbitCenter = transform;
             }
 
@@ -84,7 +84,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             if (PlayerDataManager.Instance == null)
             {
-                Debug.LogWarning("[ShieldSpawnSetup] PlayerDataManager is missing.");
+                Debug.LogWarning("[NetworkShieldSpawnSetup] PlayerDataManager is missing.");
                 return;
             }
 
@@ -162,16 +162,16 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 }
                 else
                 {
-                    Debug.LogWarning("[ShieldSpawnSetup] PlayerInputReceiver is missing.");
+                    Debug.LogWarning("[NetworkShieldSpawnSetup] PlayerInputReceiver is missing.");
                 }
 
                 _networkShieldActor?.InjectShieldReferences(_spawnedShield.Skill, _spawnedShield.Orbit);
-                Debug.Log("[ShieldSpawnSetup] Local shield initialized.");
+                Debug.Log("[NetworkShieldSpawnSetup] Local shield initialized.");
             }
             else
             {
                 _networkShieldActor?.InjectRemoteShieldReferences(_spawnedShield.Orbit);
-                Debug.Log("[ShieldSpawnSetup] Remote shield visual initialized.");
+                Debug.Log("[NetworkShieldSpawnSetup] Remote shield visual initialized.");
             }
 
             return true;

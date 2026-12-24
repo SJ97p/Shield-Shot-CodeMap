@@ -8,6 +8,9 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
     /// <summary>네트워크로 받은 증강 묶음을 투사체 행동과 외형 원소로 바꾼다.</summary>
     internal sealed class NetworkProjectileAugmentApplier
     {
+        private const float FallbackPoisonDuration = 4f;
+        private const float FallbackPoisonTickInterval = 0.5f;
+
         private ProjectileBehaviorRegistry _behaviorRegistry;
 
         /// <summary>씬에서 네트워크 코드별 행동 목록을 찾아 둔다.</summary>
@@ -16,7 +19,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             _behaviorRegistry = Object.FindFirstObjectByType<ProjectileBehaviorRegistry>();
         }
 
-        /// <summary>증강 묶음의 행동을 투사체에 넣으며, 목록에 없는 코드는 기본 수치로 직접 만든다.</summary>
+        /// <summary>증강 묶음의 행동을 투사체에 넣으며, 목록에 없는 코드는 기본 수치로 직접 만들고 피해 증가 코드는 넣지 않는다.</summary>
         public void Apply(ProjectileBase projectile, PvpProjectileAugmentPayload payload)
         {
             if (projectile == null || !payload.HasAnyAugment)
@@ -32,12 +35,19 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             payload.ForEach(entry =>
             {
+                // 대전의 피해는 PvpWeaponHitTarget이 투사체에 실린 피해로 한 번만 준다.
+                // 이 증강의 에셋은 싱글 발사자를 읽어 자체 적중 피해를 넣으므로 대전에서는 주입하지 않는다.
+                if (entry.BehaviorCode == PvpProjectileBehaviorCode.DefaultDamage)
+                {
+                    return;
+                }
+
                 if (_behaviorRegistry != null &&
                     _behaviorRegistry.TryGet(entry.BehaviorCode, out ProjectileBehaviorSO behaviorSO))
                 {
                     behaviorSO.InjectBehavior(projectile, entry.Level);
                     appliedCount++;
-                    Debug.Log($"[NetworkProjectileFireHandler] Applied behavior from registry: {behaviorSO.BehaviorName}({entry.BehaviorCode}) Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Applied behavior from registry: {behaviorSO.BehaviorName}({entry.BehaviorCode}) Lv.{entry.Level}");
                     return;
                 }
 
@@ -47,7 +57,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 }
             });
 
-            Debug.Log($"[NetworkProjectileFireHandler] Applied projectile payload. Count: {appliedCount}");
+            Debug.Log($"[NetworkProjectileAugmentApplier] Applied projectile payload. Count: {appliedCount}");
         }
 
         private static bool ApplyEntryDirectly(ProjectileBase projectile, PvpProjectileAugmentEntry entry)
@@ -56,37 +66,44 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             {
                 case PvpProjectileBehaviorCode.StandardReflect:
                     projectile.AddCollisionBehavior(new StandardReflectCollisionBehavior(entry.Level), 40);
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied StandardReflect Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied StandardReflect Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.RandomReflect:
                     projectile.AddCollisionBehavior(new RandomReflectCollisionBehavior(entry.Level), 50);
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied RandomReflect Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied RandomReflect Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.Split:
                     projectile.AddCollisionBehavior(new SplitCollisionBehavior(entry.Level), 10);
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied Split Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied Split Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.Pierce:
                     projectile.AddHitBehavior(new PierceHitBehavior(entry.Level), 90);
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied Pierce Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied Pierce Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.Poison:
                     projectile.AddHitBehavior(
                         new PoisonHitBehavior(
-                            duration: 4f,
-                            tickInterval: 0.5f,
-                            damagePerTick: projectile.ProjectileDamage * (0.8f + 0.2f * Mathf.Max(0, entry.Level - 1)) / 8f,
+                            duration: FallbackPoisonDuration,
+                            tickInterval: FallbackPoisonTickInterval,
+                            damagePerTick: PoisonDamageFormula.DamagePerTick(
+                                projectile.ProjectileDamage,
+                                0.8f,
+                                0.2f,
+                                entry.Level,
+                                FallbackPoisonDuration,
+                                FallbackPoisonTickInterval,
+                                0f),
                             showDamagePopup: true,
                             tickVfxType: VFXType.Hit,
                             vfxAutoReleaseTime: 1.5f
                         ),
                         100
                     );
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied Poison Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied Poison Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.ElementTrailFire:
@@ -95,11 +112,11 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                             ElementType.Fire,
                             entry.Level,
                             2f,
-                            0.6f + 0.1f * Mathf.Max(0, entry.Level - 1)
+                            BehaviorLevelFormula.Linear(0.6f, 0.1f, entry.Level)
                         ),
                         100
                     );
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied ElementTrailFire Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied ElementTrailFire Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.ElementTrailWind:
@@ -107,13 +124,13 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                         new FieldPaintMovementBehavior(
                             ElementType.Wind,
                             entry.Level,
-                            2f + 0.2f * Mathf.Max(0, entry.Level - 1),
-                            0.6f + 0.1f * Mathf.Max(0, entry.Level - 1)
+                            BehaviorLevelFormula.Linear(2f, 0.2f, entry.Level),
+                            BehaviorLevelFormula.Linear(0.6f, 0.1f, entry.Level)
                         ),
                         100
                     );
                     AddWindBoost(projectile, entry.Level);
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied ElementTrailWind Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied ElementTrailWind Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.ElementTrailIce:
@@ -121,33 +138,33 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                         new FieldPaintMovementBehavior(
                             ElementType.Ice,
                             entry.Level,
-                            2f + 0.2f * Mathf.Max(0, entry.Level - 1),
-                            0.6f + 0.1f * Mathf.Max(0, entry.Level - 1)
+                            BehaviorLevelFormula.Linear(2f, 0.2f, entry.Level),
+                            BehaviorLevelFormula.Linear(0.6f, 0.1f, entry.Level)
                         ),
                         100
                     );
                     projectile.AddHitBehavior(
-                        new FreezeHitBehavior(1.5f + 0.2f * Mathf.Max(0, entry.Level - 1)),
+                        new FreezeHitBehavior(BehaviorLevelFormula.Linear(1.5f, 0.2f, entry.Level)),
                         100
                     );
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied ElementTrailIce Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied ElementTrailIce Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.FreezeHit:
                     projectile.AddHitBehavior(
-                        new FreezeHitBehavior(1.5f + 0.2f * Mathf.Max(0, entry.Level - 1)),
+                        new FreezeHitBehavior(BehaviorLevelFormula.Linear(1.5f, 0.2f, entry.Level)),
                         100
                     );
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied FreezeHit Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied FreezeHit Lv.{entry.Level}");
                     return true;
 
                 case PvpProjectileBehaviorCode.WindFieldBoost:
                     AddWindBoost(projectile, entry.Level);
-                    Debug.Log($"[NetworkProjectileFireHandler] Fallback applied WindFieldBoost Lv.{entry.Level}");
+                    Debug.Log($"[NetworkProjectileAugmentApplier] Fallback applied WindFieldBoost Lv.{entry.Level}");
                     return true;
 
                 default:
-                    Debug.LogWarning($"[NetworkProjectileFireHandler] No direct fallback for behavior code: {entry.BehaviorCode}");
+                    Debug.LogWarning($"[NetworkProjectileAugmentApplier] No direct fallback for behavior code: {entry.BehaviorCode}");
                     return false;
             }
         }
@@ -164,7 +181,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             projectile.AddMovementBehavior(boostBehavior, 100);
             projectile.AddHitBehavior(
                 new WindBoostKnockbackHitBehavior(
-                    boostBehavior,
                     level,
                     baseKnockbackSpeed: 8f,
                     knockbackSpeedPerLevel: 1.5f,

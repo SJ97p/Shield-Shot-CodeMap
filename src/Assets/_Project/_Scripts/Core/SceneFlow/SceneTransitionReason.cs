@@ -6,9 +6,7 @@ namespace Shield_Shot.Core.SceneFlow
         None,
         IntroToTitle,
         TitleToLobby,
-        QuickMatchFound,
         LobbyToInGame,
-        BattleFinished,
         ReturnToLobby,
         Retry
     }

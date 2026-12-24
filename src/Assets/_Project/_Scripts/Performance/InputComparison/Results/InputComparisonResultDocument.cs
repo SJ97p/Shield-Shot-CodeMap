@@ -25,7 +25,7 @@ namespace Shield_Shot.Performance.InputComparison
         {
             return new InputComparisonResultDocument
             {
-                schemaVersion = "1.0",
+                schemaVersion = "1.1",
                 completedAtUtc =
                     result.CompletedAtUtc.ToString("O"),
                 device = deviceInfoProvider.Capture(),
@@ -126,7 +126,8 @@ namespace Shield_Shot.Performance.InputComparison
                     new InputComparisonMetricResult
                     {
                         markerName = metric.MarkerName,
-                        totalCallCount = metric.TotalCallCount,
+                        averageCallCountPerRun =
+                            metric.AverageCallCountPerRun,
                         averageRunTotalMilliseconds =
                             metric.AverageTotalMilliseconds,
                         medianRunTotalMilliseconds =
@@ -159,7 +160,7 @@ namespace Shield_Shot.Performance.InputComparison
     public sealed class InputComparisonMetricResult
     {
         public string markerName;
-        public long totalCallCount;
+        public double averageCallCountPerRun;
         public double averageRunTotalMilliseconds;
         public double medianRunTotalMilliseconds;
         public double p95RunTotalMilliseconds;

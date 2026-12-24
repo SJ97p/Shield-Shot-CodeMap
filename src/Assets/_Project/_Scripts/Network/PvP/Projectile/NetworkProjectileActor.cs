@@ -67,6 +67,8 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         /// <summary>투사체 이벤트 구독을 해제하고 로컬 동작과 외형 설정을 되돌린다.</summary>
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            _despawnRequested = false;
+
             if (_projectile == null)
             {
                 return;
@@ -196,12 +198,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             }
 
             NetworkObject prefab = _projectilePrefab != null ? _projectilePrefab : Object;
-            Vector3 baseDirection = projectile.Velocity.sqrMagnitude > 0.0001f
-                ? projectile.Velocity.normalized
-                : projectile.transform.forward;
-            float speed = projectile.Velocity.magnitude > 0.0001f
-                ? projectile.Velocity.magnitude
-                : projectile.BaseSpeed;
+            Vector3 baseDirection = projectile.Direction;
             Vector3 spawnPosition = SplitCollisionBehavior.GetChildSpawnPosition(hitInfo, projectile.ProjectileRadius);
 
             for (int i = 0; i < childCount; i++)
@@ -224,12 +221,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                         childProjectile.ResetProjectileState();
                         childProjectile.SetUpdateSimulationEnabled(false);
                         childProjectile.SetExternalReleaseEnabled(true);
-                        childProjectile.BaseSpeed = projectile.BaseSpeed;
-                        childProjectile.ChargeRatio = projectile.ChargeRatio;
-                        childProjectile.Velocity = childIncomingDirection * speed;
-                        childProjectile.ProjectileDamage = projectile.ProjectileDamage;
-                        childProjectile.IsCritical = projectile.IsCritical;
-                        projectile.CopyBehaviorsTo(childProjectile, typeof(SplitCollisionBehavior));
+                        SplitChildInheritance.Apply(projectile, childProjectile, childIncomingDirection);
 
                         if (spawnedObject.TryGetComponent(out NetworkProjectileActor childActor))
                         {

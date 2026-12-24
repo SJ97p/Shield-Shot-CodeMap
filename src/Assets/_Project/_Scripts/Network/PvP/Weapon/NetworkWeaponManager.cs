@@ -1,4 +1,5 @@
 using Fusion;
+using Shield_Shot.Core.Geometry;
 using Shield_Shot.GameplayCore.Weapon.Aim;
 using Shield_Shot.GameplayCore.Weapon.Core;
 using Shield_Shot.GameplayCore.Weapon.Projectile;
@@ -14,18 +15,8 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
     [RequireComponent(typeof(StatCalculator))]
     public sealed class NetworkWeaponManager : NetworkBehaviour
     {
-        [System.Serializable]
-#pragma warning disable 0649
-        internal struct NetworkWeaponPrefabEntry
-        {
-            public WeaponType Type;
-            public GameObject Prefab;
-        }
-#pragma warning restore 0649
-
         [Header("Weapon Slots")]
         [SerializeField] private Transform _weaponMountPoint;
-        [SerializeField] private NetworkWeaponPrefabEntry[] _weaponPrefabs;
         [SerializeField] private string _networkWeaponResourcesFolder = "Prefabs/Network";
         [SerializeField] private string _networkWeaponNameSuffix = "";
         [SerializeField] private bool _allowLocalPrefabFallback;
@@ -62,6 +53,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         private string _builtMainWeaponId = string.Empty;
         private string _builtSubWeaponId = string.Empty;
         private Vector3 _smoothedRemoteAimDirection = Vector3.right;
+        private Vector3 _lastSentAimDirection;
 
         public WeaponBase CurrentWeapon => _equippedWeapons[Mathf.Clamp(CurrentWeaponIndex, 0, 1)];
 
@@ -76,17 +68,18 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             }
 
             _weaponFactory = new NetworkWeaponFactory(
-                gameObject,
                 fireHandler,
                 _weaponMountPoint,
                 _spawnedWeaponScale,
-                new NetworkWeaponPrefabResolver(_weaponPrefabs, _networkWeaponResourcesFolder, _networkWeaponNameSuffix),
+                new NetworkWeaponPrefabResolver(_networkWeaponResourcesFolder, _networkWeaponNameSuffix),
                 _allowLocalPrefabFallback);
         }
 
         /// <summary>입력 권한 측이면 장비 정보를 보내고, 준비된 경우 무기를 만들어 장착한다.</summary>
         public override void Spawned()
         {
+            _lastSentAimDirection = Vector3.zero;
+
             if (Object.HasInputAuthority)
             {
                 _localLoadout.Load(_weaponFactory);
@@ -103,7 +96,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             ApplyCurrentWeapon();
         }
 
-        /// <summary>입력 권한 측에서 현재 무기의 조준 방향을 권한 측에 전달한다.</summary>
+        /// <summary>입력 권한 측에서 현재 무기의 조준 방향이 바뀌었을 때 권한 측에 전달한다.</summary>
         public override void FixedUpdateNetwork()
         {
             if (!Object.HasInputAuthority)
@@ -111,11 +104,9 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return;
             }
 
-            Vector3 aimDirection = NormalizeAimDirection(CurrentWeapon != null ? CurrentWeapon.AimDirection : Vector3.right);
-            if (aimDirection.sqrMagnitude <= 0.0001f)
-            {
-                return;
-            }
+            Vector3 aimDirection = PlanarReflection.FlattenToXY(
+                CurrentWeapon != null ? CurrentWeapon.AimDirection : Vector3.right,
+                Vector3.right);
 
             if (Object.HasStateAuthority)
             {
@@ -123,6 +114,13 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return;
             }
 
+            // RPC는 순서대로 도착이 보장되므로 값이 바뀐 틱에만 보낸다.
+            if (aimDirection == _lastSentAimDirection)
+            {
+                return;
+            }
+
+            _lastSentAimDirection = aimDirection;
             RPC_SetAimDirection(aimDirection);
         }
 
@@ -167,7 +165,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
         private void RPC_SetAimDirection(Vector3 aimDirection)
         {
-            NetworkAimDirection = NormalizeAimDirection(aimDirection);
+            NetworkAimDirection = PlanarReflection.FlattenToXY(aimDirection, Vector3.right);
         }
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
@@ -287,15 +285,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             ApplyNetworkStats(weaponIndex);
             BindLocalInput(weaponIndex);
             _appliedWeaponIndex = weaponIndex;
-
-            PvpWeaponActorIdentity identity = GetComponent<PvpWeaponActorIdentity>();
-            string ownerText = identity != null ? $"{identity.Owner}/{identity.Side}" : "Unknown";
-            WeaponBase currentWeapon = _equippedWeapons[weaponIndex];
-            Debug.Log(
-                $"[NetworkWeaponManager] Applied current weapon. " +
-                $"Actor: {gameObject.name}, Owner/Side: {ownerText}, Index: {weaponIndex}, " +
-                $"Weapon: {(currentWeapon != null ? currentWeapon.gameObject.name : "None")}, " +
-                $"Active: {(currentWeapon != null && currentWeapon.gameObject.activeSelf)}");
         }
 
         private void ApplyNetworkStats(int weaponIndex)
@@ -347,11 +336,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return;
             }
 
-            Vector3 targetDirection = NormalizeAimDirection(NetworkAimDirection);
-            if (targetDirection.sqrMagnitude <= 0.0001f)
-            {
-                return;
-            }
+            Vector3 targetDirection = PlanarReflection.FlattenToXY(NetworkAimDirection, Vector3.right);
 
             WeaponRotationController rotationController = weapon.GetComponent<WeaponRotationController>();
             if (rotationController == null)
@@ -360,7 +345,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             }
 
             _smoothedRemoteAimDirection = Vector3.Slerp(
-                NormalizeAimDirection(_smoothedRemoteAimDirection),
+                PlanarReflection.FlattenToXY(_smoothedRemoteAimDirection, Vector3.right),
                 targetDirection,
                 Time.deltaTime * 20f);
 
@@ -376,18 +361,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             Destroy(_equippedWeapons[index].gameObject);
             _equippedWeapons[index] = null;
-        }
-
-        private static Vector3 NormalizeAimDirection(Vector3 direction)
-        {
-            direction.z = 0f;
-
-            if (direction.sqrMagnitude <= 0.0001f)
-            {
-                return Vector3.right;
-            }
-
-            return direction.normalized;
         }
     }
 }

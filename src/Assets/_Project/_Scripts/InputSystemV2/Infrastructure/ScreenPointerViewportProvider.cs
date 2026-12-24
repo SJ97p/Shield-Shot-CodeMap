@@ -43,10 +43,10 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
         private static void ValidateViewport(
             in Rect viewport)
         {
-            if (!IsFinite(viewport.x) ||
-                !IsFinite(viewport.y) ||
-                !IsFinite(viewport.width) ||
-                !IsFinite(viewport.height) ||
+            if (!float.IsFinite(viewport.x) ||
+                !float.IsFinite(viewport.y) ||
+                !float.IsFinite(viewport.width) ||
+                !float.IsFinite(viewport.height) ||
                 viewport.width <= 0f ||
                 viewport.height <= 0f)
             {
@@ -56,13 +56,6 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
                     "Fallback viewport must have " +
                     "finite coordinates and positive size.");
             }
-        }
-
-        private static bool IsFinite(float value)
-        {
-            return
-                !float.IsNaN(value) &&
-                !float.IsInfinity(value);
         }
     }
 }

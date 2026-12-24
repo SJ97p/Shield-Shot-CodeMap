@@ -4,21 +4,17 @@ using UnityEngine;
 
 namespace Shield_Shot.InputSystemV2.Gestures.Domain
 {
-    /// <summary>한 포인터 제스처의 시작, 직전, 현재 위치와 시각을 담는다.</summary>
+    /// <summary>한 포인터 제스처의 시작 위치, 현재 위치와 시각을 담는다.</summary>
     public readonly struct PointerGestureSample
     {
         public PointerKey Pointer { get; }
         public PointerGesturePhase Phase { get; }
 
         public Vector2 StartPosition { get; }
-        public Vector2 PreviousPosition { get; }
         public Vector2 CurrentPosition { get; }
 
         public double StartTimestamp { get; }
         public double Timestamp { get; }
-
-        public Vector2 Delta =>
-            CurrentPosition - PreviousPosition;
 
         public Vector2 Displacement =>
             CurrentPosition - StartPosition;
@@ -26,14 +22,10 @@ namespace Shield_Shot.InputSystemV2.Gestures.Domain
         public float DisplacementSquared =>
             Displacement.sqrMagnitude;
 
-        public double Duration =>
-            Timestamp - StartTimestamp;
-
         public PointerGestureSample(
             PointerKey pointer,
             PointerGesturePhase phase,
             Vector2 startPosition,
-            Vector2 previousPosition,
             Vector2 currentPosition,
             double startTimestamp,
             double timestamp)
@@ -71,7 +63,6 @@ namespace Shield_Shot.InputSystemV2.Gestures.Domain
             Phase = phase;
 
             StartPosition = startPosition;
-            PreviousPosition = previousPosition;
             CurrentPosition = currentPosition;
 
             StartTimestamp = startTimestamp;

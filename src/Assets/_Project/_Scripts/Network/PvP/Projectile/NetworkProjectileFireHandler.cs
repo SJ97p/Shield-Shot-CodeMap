@@ -1,12 +1,15 @@
 using Fusion;
+using Shield_Shot.Core.Geometry;
 using Shield_Shot.GameplayCore.Network.Match;
+using Shield_Shot.GameplayCore.Weapon.Aim;
+using Shield_Shot.GameplayCore.Weapon.Core;
 using Shield_Shot.GameplayCore.Weapon.Projectile;
 using Shield_Shot.InputSystem.Data;
 using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Network.Pvp
 {
-    /// <summary>발사 요청을 받아 증강이 적용된 네트워크 투사체를 권한 측에서 생성한다.</summary>
+    /// <summary>발사 요청을 받아 증강과 활의 최대 충전 관통이 적용된 네트워크 투사체를 권한 측에서 생성한다.</summary>
     [RequireComponent(typeof(NetworkObject))]
     [RequireComponent(typeof(PlayerStatus))]
     [RequireComponent(typeof(StatCalculator))]
@@ -19,7 +22,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         private PlayerStatus _playerStatus;
         private StatCalculator _statCalculator;
         private PvpWeaponActorIdentity _weaponIdentity;
-        private PvpProjectileAugmentSnapshotProvider _augmentSnapshotProvider;
+        private NetworkWeaponManager _weaponManager;
         private PvpMatchStateController _matchStateController;
         private readonly NetworkProjectileAugmentApplier _augmentApplier = new NetworkProjectileAugmentApplier();
 
@@ -28,10 +31,10 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             _playerStatus = GetComponent<PlayerStatus>();
             _statCalculator = GetComponent<StatCalculator>();
             _weaponIdentity = GetComponent<PvpWeaponActorIdentity>();
-            _augmentSnapshotProvider = GetComponent<PvpProjectileAugmentSnapshotProvider>();
+            _weaponManager = GetComponent<NetworkWeaponManager>();
         }
 
-        /// <summary>전투 중에 투사체를 발사하며, 치명타는 인자 대신 최대 충전 여부로 정한다.</summary>
+        /// <summary>전투 중에 입력 권한 측에서 투사체 발사를 요청하며, 치명타 여부는 무기가 넘긴 값을 그대로 쓴다.</summary>
         public void Fire(Transform firePoint, Vector3 aimDirection, float chargeRatio, bool isCritical)
         {
             if (Object == null || !Object.HasInputAuthority)
@@ -51,23 +54,19 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return;
             }
 
-            Vector3 worldDirection = ToWorldXZ(aimDirection);
+            // 조준 방향이 없으면 발사 지점의 정면을 바닥 평면에 눕혀 쓴다.
+            Vector3 worldDirection = AimDirectionUtility.ToWorldXZ(aimDirection);
             if (worldDirection.sqrMagnitude <= 0.0001f)
             {
-                worldDirection = firePoint.forward;
-                worldDirection.y = 0f;
-                worldDirection = worldDirection.sqrMagnitude > 0.0001f
-                    ? worldDirection.normalized
-                    : Vector3.forward;
+                worldDirection = PlanarReflection.FlattenToXZ(firePoint.forward, Vector3.forward);
             }
 
-            PvpProjectileAugmentPayload payload = CreateAugmentPayload();
+            // 발사는 입력 권한 측에서만 시작하므로 같은 객체의 PlayerStatus가 쏜 사람의 증강 원본이다.
+            PvpProjectileAugmentPayload payload = PvpProjectileAugmentSnapshotProvider.CreatePayloadFrom(_playerStatus);
 
             Debug.Log(payload.HasAnyAugment
                 ? "[NetworkProjectileFireHandler] Fire with augment payload."
                 : "[NetworkProjectileFireHandler] Fire with empty augment payload.");
-
-            isCritical = (chargeRatio >= 0.99f);
 
             if (Object.HasStateAuthority)
             {
@@ -115,10 +114,14 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return;
             }
 
+            int fullChargePierceBonus = BowFullChargePierce.GetBonus(
+                GetCurrentWeaponType(),
+                chargeRatio,
+                BowFullChargePierce.DefaultThreshold,
+                BowFullChargePierce.DefaultBonus);
+
             Quaternion rotation = Quaternion.LookRotation(worldDirection, Vector3.up);
-            ProjectileStats finalStats = _statCalculator.Calculate(chargeRatio, isCritical);
-            Debug.Log($"[NetworkProjectileFireHandler] Spawn network projectile. Authority: {Object.InputAuthority}, Position: {position}, Direction: {worldDirection}, Speed: {finalStats.Speed}, Critical: {isCritical}");
-            LogFireAlignmentDiagnostics(position, worldDirection);
+            Debug.Log($"[NetworkProjectileFireHandler] Spawn network projectile. Authority: {Object.InputAuthority}, Position: {position}, Direction: {worldDirection}, Critical: {isCritical}");
 
             Runner.Spawn(
                 _projectilePrefab,
@@ -144,19 +147,41 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                         Debug.LogWarning("[NetworkProjectileFireHandler] Spawned object does not have NetworkProjectileIdentity.");
                     }
 
-                    projectile.IsCritical = isCritical;
-                    projectile.ChargeRatio = chargeRatio;
-                    projectile.ProjectileDamage = finalStats.Damage;
-                    projectile.BaseSpeed = finalStats.Speed;
-                    projectile.Velocity = worldDirection * finalStats.Speed;
+                    projectile.LoadShot(_statCalculator, worldDirection, chargeRatio, isCritical);
 
                     _augmentApplier.Apply(projectile, payload);
+                    AddPierce(projectile, fullChargePierceBonus);
 
                     if (spawnedObject.TryGetComponent(out NetworkProjectileActor projectileActor))
                     {
                         projectileActor.SetElementVisual(NetworkProjectileAugmentApplier.ResolveVisualElement(payload));
                     }
                 });
+        }
+
+        // 발사 요청에는 무기 종류가 없으므로, 권한 측이 동기화된 장착 칸으로 만든 현재 무기에서 읽는다.
+        private WeaponType GetCurrentWeaponType()
+        {
+            WeaponBase weapon = _weaponManager != null ? _weaponManager.CurrentWeapon : null;
+            return weapon != null ? weapon.Type : WeaponType.None;
+        }
+
+        // 싱글의 ProjectileShooter처럼 증강의 관통이 있으면 횟수를 더하고, 없으면 같은 우선순위로 새로 넣는다.
+        private static void AddPierce(ProjectileBase projectile, int pierceBonus)
+        {
+            if (pierceBonus <= 0)
+            {
+                return;
+            }
+
+            PierceHitBehavior existingPierce = projectile.FindHitBehavior<PierceHitBehavior>();
+            if (existingPierce != null)
+            {
+                existingPierce.PierceCount += pierceBonus;
+                return;
+            }
+
+            projectile.AddHitBehavior(new PierceHitBehavior(pierceBonus), 90);
         }
 
         private Vector3 GetSpawnPosition(Vector3 firePointPosition, Vector3 worldDirection)
@@ -167,41 +192,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             }
 
             return firePointPosition + worldDirection.normalized * _spawnForwardOffset;
-        }
-
-        private void LogFireAlignmentDiagnostics(Vector3 position, Vector3 worldDirection)
-        {
-            if (worldDirection.sqrMagnitude <= 0.0001f)
-            {
-                Debug.LogWarning("[NetworkProjectileFireHandler] Fire alignment skipped. World direction is zero.");
-                return;
-            }
-
-            Vector3 normalizedDirection = worldDirection.normalized;
-            PvpWeaponActorIdentity[] actors = FindObjectsByType<PvpWeaponActorIdentity>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None);
-
-            for (int i = 0; i < actors.Length; i++)
-            {
-                PvpWeaponActorIdentity actor = actors[i];
-                if (actor == null || actor == _weaponIdentity)
-                {
-                    continue;
-                }
-
-                Vector3 toActor = actor.transform.position - position;
-                toActor.y = 0f;
-                float forwardDistance = Vector3.Dot(toActor, normalizedDirection);
-                Vector3 closestPoint = position + normalizedDirection * forwardDistance;
-                closestPoint.y = actor.transform.position.y;
-                float lateralDistance = Vector3.Distance(
-                    new Vector3(actor.transform.position.x, 0f, actor.transform.position.z),
-                    new Vector3(closestPoint.x, 0f, closestPoint.z));
-
-                Debug.Log(
-                    $"[NetworkProjectileFireHandler] Fire alignment. Shooter: {_weaponIdentity?.Owner}/{_weaponIdentity?.Side}, Target: {actor.Owner}/{actor.Side}, FirePosition: {position}, FireDirection: {normalizedDirection}, TargetPosition: {actor.transform.position}, ForwardDistance: {forwardDistance}, LateralDistance: {lateralDistance}");
-            }
         }
 
         /// <summary>발사 지점에서 앞쪽 간격만큼 옮긴 예상 투사체 시작점을 준다.</summary>
@@ -229,46 +219,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             return radius > 0f;
         }
 
-        private PvpProjectileAugmentPayload CreateAugmentPayload()
-        {
-            if (_augmentSnapshotProvider == null)
-            {
-                _augmentSnapshotProvider = GetComponent<PvpProjectileAugmentSnapshotProvider>();
-            }
-
-            if (_augmentSnapshotProvider != null)
-            {
-                PvpProjectileAugmentPayload payload = _augmentSnapshotProvider.CreatePayload();
-                if (payload.HasAnyAugment)
-                {
-                    return payload;
-                }
-            }
-
-            if (LocalPlayerStatusContext.TryGet(out PlayerStatus localPlayerStatus))
-            {
-                PvpProjectileAugmentPayload payload = PvpProjectileAugmentSnapshotProvider.CreatePayloadFrom(localPlayerStatus);
-                if (payload.HasAnyAugment)
-                {
-                    Debug.Log("[NetworkProjectileFireHandler] Created augment payload from LocalPlayerStatusContext.");
-                    return payload;
-                }
-            }
-
-            if (_playerStatus != null)
-            {
-                PvpProjectileAugmentPayload payload = PvpProjectileAugmentSnapshotProvider.CreatePayloadFrom(_playerStatus);
-                if (payload.HasAnyAugment)
-                {
-                    Debug.Log("[NetworkProjectileFireHandler] Created augment payload from local PlayerStatus component.");
-                    return payload;
-                }
-            }
-
-            Debug.LogWarning("[NetworkProjectileFireHandler] Could not create augment payload. No active projectile behaviors found.");
-            return PvpProjectileAugmentPayload.Empty;
-        }
-
         private bool CanFireInCurrentMatchState()
         {
             if (_matchStateController == null)
@@ -280,16 +230,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                    _matchStateController.CurrentState == PvpMatchState.Fighting;
         }
 
-        private static Vector3 ToWorldXZ(Vector3 direction)
-        {
-            Vector3 worldDirection = Mathf.Approximately(direction.z, 0f)
-                ? new Vector3(direction.x, 0f, direction.y)
-                : new Vector3(direction.x, 0f, direction.z);
-
-            return worldDirection.sqrMagnitude > 0.0001f
-                ? worldDirection.normalized
-                : Vector3.zero;
-        }
         /// <summary>행동 목록과 매치 상태 객체를 씬에서 찾아 둔다.</summary>
         public override void Spawned()
         {

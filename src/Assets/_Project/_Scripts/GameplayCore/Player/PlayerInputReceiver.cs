@@ -29,7 +29,6 @@ namespace Shield_Shot.InputSystem
 
         private IInputGate _inputGate;
         private IInputContextTransformer _contextTransformer;
-        private bool _reportedInvalidInputGate;
 
         private void Awake()
         {
@@ -88,14 +87,10 @@ namespace Shield_Shot.InputSystem
                 return false;
             }
 
-            if (_inputGate == null)
-            {
-                ResolveInputGate();
-            }
-
             return _inputGate == null || _inputGate.CanReceiveInput;
         }
 
+        // 씬 전체 검색은 Awake에서 한 번만 한다. 그 뒤에 생기는 게이트는 SetInputGate로 받는다.
         private void ResolveInputGate()
         {
             if (_inputGateBehaviour != null)
@@ -106,11 +101,7 @@ namespace Shield_Shot.InputSystem
                     return;
                 }
 
-                if (!_reportedInvalidInputGate)
-                {
-                    Debug.LogWarning($"[PlayerInputReceiver] Assigned input gate does not implement IInputGate: {_inputGateBehaviour.GetType().Name}. Trying to auto-resolve.");
-                    _reportedInvalidInputGate = true;
-                }
+                Debug.LogWarning($"[PlayerInputReceiver] Assigned input gate does not implement IInputGate: {_inputGateBehaviour.GetType().Name}. Trying to auto-resolve.");
             }
 
             _inputGate = GetComponent<IInputGate>();
@@ -135,13 +126,16 @@ namespace Shield_Shot.InputSystem
             }
         }
 
+        /// <summary>입력을 막을지 정하는 게이트를 지정한다. Awake 뒤에 생긴 게이트는 만든 쪽이 이 메서드로 연결한다.</summary>
+        public void SetInputGate(IInputGate inputGate)
+        {
+            _inputGate = inputGate;
+            _inputGateBehaviour = inputGate as MonoBehaviour;
+        }
+
         /// <summary>공격 입력을 받을 무기를 교체한다.</summary>
         public void SetCurrentWeapon(WeaponBase newWeapon)
         {
-            if (attackAnalyzer != null)
-            {
-            }
-
             currentWeapon = newWeapon;
             Debug.Log($"[PlayerInputReceiver] 입력 타겟 무기 변경 완료: {(newWeapon != null ? newWeapon.Type.ToString() : "None")}");
         }

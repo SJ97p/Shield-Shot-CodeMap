@@ -27,6 +27,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
     : Mathf.Clamp01(CurrentHealth / _maxHealth);
 
         private PvpWeaponActorIdentity _identity;
+        private PvpMatchState _lastSeenMatchState = PvpMatchState.None;
 
         private void Awake()
         {
@@ -55,10 +56,25 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             Debug.Log($"[PvpWeaponHealth] Spawned. Owner: {_identity.Owner}, Side: {_identity.Side}, HP: {CurrentHealth}");
         }
 
-        /// <summary>피해 위치를 자기 위치로, 치명타 아님으로 하여 피해를 적용한다.</summary>
-        public void ApplyDamage(float damage, NetworkProjectileIdentity sourceProjectile)
+        /// <summary>권한 측에서 매치가 카운트다운에 들어간 것을 보면 체력을 스스로 되돌린다.</summary>
+        public override void FixedUpdateNetwork()
         {
-            ApplyDamage(damage, sourceProjectile, transform.position, false);
+            if (!Object.HasStateAuthority || !TryReadMatchState(out PvpMatchState matchState))
+            {
+                return;
+            }
+
+            if (_lastSeenMatchState == matchState)
+            {
+                return;
+            }
+
+            _lastSeenMatchState = matchState;
+
+            if (matchState == PvpMatchState.Countdown)
+            {
+                ResetHealth();
+            }
         }
 
         /// <summary>출처 없는 피해를 주며, 이 피해로 죽으면 상대 진영이 득점한다.</summary>
@@ -142,21 +158,36 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             }
         }
 
-        /// <summary>권한 측에서 체력을 최대로 되돌리고 사망 표시를 해제한다.</summary>
-        public void ResetHealth()
+        private void ResetHealth()
         {
-            if (!Object.HasStateAuthority)
-            {
-                return;
-            }
-
             CurrentHealth = _maxHealth;
             IsDead = false;
 
             Debug.Log($"[PvpWeaponHealth] Reset health. Owner: {_identity.Owner}, Side: {_identity.Side}, HP: {CurrentHealth}");
         }
 
-        // 자기 진영 투사체나 출처 없는 피해로 죽으면 상대 진영이 득점한다.
+        // 매치 상태 객체가 아직 생성되지 않았으면 동기화 값을 읽을 수 없다.
+        private bool TryReadMatchState(out PvpMatchState matchState)
+        {
+            matchState = PvpMatchState.None;
+
+            if (_matchStateController == null)
+            {
+                _matchStateController = FindFirstObjectByType<PvpMatchStateController>();
+            }
+
+            if (_matchStateController == null ||
+                _matchStateController.Object == null ||
+                !_matchStateController.Object.IsValid)
+            {
+                return false;
+            }
+
+            matchState = _matchStateController.CurrentState;
+            return true;
+        }
+
+        // 자기 진영 투사체나 출처 없는 피해로 죽으면 상대 진영이 득점한다. 진영을 알 수 없으면 없음을 준다.
         private PlayerSide ResolveKillerSide(NetworkProjectileIdentity sourceProjectile)
         {
             if (sourceProjectile != null && !sourceProjectile.IsSameSide(_identity.Side))
@@ -164,9 +195,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return sourceProjectile.OwnerSide;
             }
 
-            return _identity.Side == PlayerSide.Bottom
-                ? PlayerSide.Top
-                : PlayerSide.Bottom;
+            return PlayerSides.Opposite(_identity.Side);
         }
     }
 }

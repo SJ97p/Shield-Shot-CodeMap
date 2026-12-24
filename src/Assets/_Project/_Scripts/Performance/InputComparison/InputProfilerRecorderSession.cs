@@ -34,7 +34,7 @@ namespace Shield_Shot.Performance.InputComparison
             }
         }
 
-        /// <summary>기록을 멈추고 마커별 요약을 돌려준 뒤 기록기를 해제한다.</summary>
+        /// <summary>기록을 멈추고 마커별 요약을 돌려준 뒤 기록기를 해제하며, 마커를 찾지 못한 기록기는 유효하지 않은 요약으로 남긴다.</summary>
         public IReadOnlyList<ProfilerMetricSummary> StopAndCollect()
         {
             var summaries =
@@ -42,7 +42,11 @@ namespace Shield_Shot.Performance.InputComparison
 
             foreach (MetricRecorder metricRecorder in recorders)
             {
-                metricRecorder.Recorder.Stop();
+                if (metricRecorder.Recorder.Valid)
+                {
+                    metricRecorder.Recorder.Stop();
+                }
+
                 summaries.Add(
                     ProfilerMetricSummary.Create(
                         metricRecorder.MarkerName,

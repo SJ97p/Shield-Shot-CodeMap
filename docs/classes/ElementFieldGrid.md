@@ -4,7 +4,7 @@
 
 ## 맡은 일
 
-속성 필드의 기준 좌표계와 칸 데이터를 관리합니다. `WorldToCell`, `CellToWorld`, `Paint`, `PaintCircle`로 화살 궤적·지형 반응·필드 효과가 모두 같은 칸 기준을 쓰게 합니다. 번지고 어는 반응은 `ElementFieldReactionPainter`가 칠합니다. 연결된 물웅덩이를 한 번에 얼리는 탐색(`FreezeConnectedWaterTerrain`)도 그곳에 있습니다.
+속성 필드의 기준 좌표계와 칸 데이터를 관리합니다. `WorldToCell`, `CellToWorld`, `Paint`, `PaintCircle`로 화살 궤적·지형 반응·필드 효과가 모두 같은 칸 기준을 쓰게 합니다. 좌표와 칸을 바꾸는 계산은 `CellGrid`가 맡습니다. 번지고 어는 반응은 `ElementFieldReactionPainter`가 칠하고, 퍼지는 중인 확산도 기억해 같은 칸에서 같은 확산이 겹쳐 시작되지 않게 합니다. 연결된 물웅덩이를 한 번에 얼리는 탐색(`FreezeConnectedWaterTerrain`)도 그곳에 있습니다.
 
 ## 설계 이유
 
@@ -14,3 +14,4 @@
 
 - `src/Assets/_Project/_Scripts/GameplayCore/Field/Element/ElementFieldGrid.cs`
 - `src/Assets/_Project/_Scripts/GameplayCore/Field/Element/ElementFieldReactionPainter.cs`
+- `src/Assets/_Project/_Scripts/Core/Geometry/CellGrid.cs`

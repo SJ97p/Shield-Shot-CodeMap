@@ -15,8 +15,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         [Tooltip("발사 후 이 시간(초) 동안은 자기 투사체에 무적 (자해 방지)")]
         [SerializeField] private float _selfDamageGracePeriod = 0.5f;
 
-        [SerializeField] private float _testDamage = 10f;
-
         private PvpWeaponHealth _health;
         private PvpWeaponActorIdentity _identity;
 
@@ -50,17 +48,21 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             return true;
         }
 
-        /// <summary>맞을 수 있는 투사체면 피해량과 치명타를 정해 체력에 전달한다.</summary>
+        /// <summary>맞을 수 있는 투사체면 투사체에 실린 피해와 치명타를 체력에 전달하며, 피해가 0 이하이면 경고만 남긴다.</summary>
         public void NotifyHit(ProjectileBase projectile, Collider hitCollider)
         {
             NetworkProjectileIdentity projectileIdentity = FindIdentity(projectile);
             if (!CanBeHitBy(projectileIdentity))
                 return;
 
-            float damage = projectile != null && projectile.ProjectileDamage > 0f
-                ? projectile.ProjectileDamage
-                : _testDamage;
-            bool isCritical = projectile != null && projectile.IsCritical;
+            float damage = projectile.ProjectileDamage;
+            if (damage <= 0f)
+            {
+                Debug.LogWarning($"[PvpWeaponHitTarget] Projectile has no damage. Target: {_identity.Owner}/{_identity.Side}, Damage: {damage}");
+                return;
+            }
+
+            bool isCritical = projectile.IsCritical;
             Vector3 hitPosition = hitCollider != null
                 ? hitCollider.bounds.center
                 : transform.position;

@@ -33,22 +33,16 @@ namespace Shield_Shot.Core.SceneFlow
             StartCoroutine(LoadSceneRoutine(sceneName, transitionData));
         }
 
-        /// <summary>맡아 둔 전환 데이터를 돌려주고 비워, 한 번만 받아갈 수 있게 한다.</summary>
-        public SceneTransitionData ConsumeTransitionData()
+        /// <summary>맡아 둔 전환 데이터를 비우고, 목적지가 받는 씬과 같을 때만 돌려준다. 아니면 null을 준다.</summary>
+        public SceneTransitionData ConsumeTransitionData(SceneType receivingScene)
         {
             SceneTransitionData data = _pendingTransitionData;
             _pendingTransitionData = null;
-            return data;
+            return data != null && data.ToScene == receivingScene ? data : null;
         }
 
         private IEnumerator LoadSceneRoutine(string sceneName, SceneTransitionData transitionData)
         {
-            if(_isLoading)
-            {
-                Debug.LogWarning($"[SceneFlowManager] Loading is in progress. Waiting for completion...");
-                yield return new WaitUntil(() => !_isLoading);
-            }
-            
             _isLoading = true;
             _pendingTransitionData = transitionData;
 
@@ -56,6 +50,7 @@ namespace Shield_Shot.Core.SceneFlow
             if (_operation == null)
             {
                 Debug.LogError($"[SceneFlowManager] Failed to load scene: {sceneName}");
+                _pendingTransitionData = null;
                 _isLoading = false;
                 yield break;
             }

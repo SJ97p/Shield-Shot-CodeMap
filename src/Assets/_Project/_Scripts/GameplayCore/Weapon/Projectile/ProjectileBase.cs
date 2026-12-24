@@ -4,6 +4,7 @@ using Shield_Shot.GameplayCore.Weapon.Projectile;
 using UnityEngine;
 using Shield_Shot.InputSystem.Data;
 using Shield_Shot.Core;
+using Shield_Shot.Core.Sweep;
 
 namespace Shield_Shot.GameplayCore.Weapon.Projectile
 {
@@ -37,13 +38,16 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         }
 
         public float ProjectileRadius => _projectileRadius;
-        public int CollisionBehaviorCount => _collisionBehaviors.Count;
+        /// <summary>이 투사체가 벽이나 장애물로 보는 레이어다. 조준선 예측이 같은 벽을 보도록 읽는다.</summary>
+        public LayerMask EnvironmentLayerMask => _environmentLayer;
         public bool IsCritical { get; set; }
 
         public ProjectileShooter Launcher { get; set; }
         public WeaponType SourceWeaponType { get; set; }
         public float ChargeRatio { get; set; }
         public float ProjectileDamage { get; set; }
+        /// <summary>이 투사체를 쏜 쪽의 능력치 값이다. LoadShot이 채우고, 상태를 초기화할 때 비운다.</summary>
+        public ProjectileShooterStats ShooterStats { get; set; }
         public event Action<ProjectileBase> ReleaseRequested;
         public event Action<ProjectileBase, RaycastHit> CollisionExecuted;
         public event Action<ProjectileBase, Collider> HitExecuted;
@@ -51,7 +55,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
         private bool _useExternalRelease;
         private bool _isReleased;
-        private bool _loggedNoCastHit;
         private readonly HashSet<int> _hitTargetIds = new HashSet<int>();
         private readonly ProjectileMaterialOverride _materialOverride = new ProjectileMaterialOverride();
 
@@ -59,6 +62,24 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         {
             get => _velocity;
             set => _velocity = value;
+        }
+
+        /// <summary>발사자의 능력치로 이번 발사의 피해와 속도를 계산해 싣고 진행 방향의 속도를 정하며, 계산한 값을 돌려준다.</summary>
+        public ProjectileStats LoadShot(StatCalculator shooter, Vector3 worldDirection, float chargeRatio, bool isCritical)
+        {
+            ProjectileStats shot = shooter.Calculate(chargeRatio, isCritical);
+
+            IsCritical = isCritical;
+            ChargeRatio = chargeRatio;
+            ProjectileDamage = shot.Damage;
+            BaseSpeed = shot.Speed;
+            Velocity = worldDirection * shot.Speed;
+            ShooterStats = new ProjectileShooterStats(
+                shooter.Calculate(0f).Damage,
+                shooter.MaxDamageMultiplier,
+                shooter.CriticalMultiplier);
+
+            return shot;
         }
 
         public void SetUpdateSimulationEnabled(bool isEnabled)
@@ -151,51 +172,47 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
             if (moveDistance > 0f)
             {
-                // [수정 핵심]: 환경과 적 레이어를 통합하여 한 번에 스캔한다.
-                LayerMask combinedMask = _environmentLayer | _targetLayer;
-                RaycastHit[] hits = Physics.SphereCastAll(
+                // 환경과 적 레이어를 한 번에 쓸어, 가까운 것부터 차례로 처리한다.
+                int combinedMask = _environmentLayer.value | _targetLayer.value;
+                int hitCount = SweepHits.CastSorted(
                     transform.position,
                     _projectileRadius,
                     moveDirection,
                     moveDistance,
                     combinedMask,
-                    QueryTriggerInteraction.Collide);
+                    QueryTriggerInteraction.Collide,
+                    out RaycastHit[] hits);
 
-                if (hits.Length == 0 && !_loggedNoCastHit)
-                {
-                    _loggedNoCastHit = true;
-                    Debug.Log(
-                        $"[ProjectileBase] No sphere cast hit. Projectile: {name}, Origin: {transform.position}, Direction: {moveDirection}, Distance: {moveDistance}, Radius: {_projectileRadius}, EnvMask: {_environmentLayer.value}, TargetMask: {_targetLayer.value}, CombinedMask: {combinedMask.value}");
-                }
-
-                // 스캔된 모든 오브젝트를 '거리가 가까운 순서(distance)'대로 오름차순 정렬한다.
-                System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-                for (int i = 0; i < hits.Length; i++)
+                for (int i = 0; i < hitCount; i++)
                 {
                     RaycastHit currentHit = hits[i];
-                    int hitLayer = currentHit.collider.gameObject.layer;
-                    int hitLayerMask = 1 << hitLayer;
+                    Collider hitCollider = currentHit.collider;
+
+                    // 같은 스윕의 앞선 적중 처리로 꺼진 대상은 건너뛴다.
+                    if (hitCollider == null || !hitCollider.enabled || !hitCollider.gameObject.activeInHierarchy)
+                    {
+                        continue;
+                    }
+
+                    int hitLayerMask = 1 << hitCollider.gameObject.layer;
 
                     // 1) 맞은 것이 벽(Environment)인 경우
                     if ((_environmentLayer.value & hitLayerMask) != 0)
                     {
-                        Debug.Log(
-                            $"[ProjectileBase] Sphere cast environment hit. Projectile: {name}, Hit: {currentHit.collider.name}, Layer: {LayerMask.LayerToName(hitLayer)}({hitLayer}), Distance: {currentHit.distance}, Point: {currentHit.point}");
+                        // 시작부터 닿아 있던 벽에서 멀어지는 중이면 충돌이 아니다.
+                        if (SweepHits.IsLeavingStartOverlap(currentHit, moveDirection))
+                        {
+                            continue;
+                        }
+
                         ExecuteCollision(currentHit);
                         return; // 벽에 막혔으므로 이후 궤적 무시 및 이동 즉시 중단
                     }
-                    // 2) 맞은 것이 적(Target)인 경우
-                    else if ((_targetLayer.value & hitLayerMask) != 0)
+
+                    // 2) 맞은 것이 적(Target)인 경우: 투사체가 멈췄으면 끝내고, 관통했으면 뒤쪽 대상을 마저 본다.
+                    if ((_targetLayer.value & hitLayerMask) != 0 && ExecuteHit(hitCollider))
                     {
-                        // 피격 판정 실행. ExecuteHit가 true를 반환하면 투사체가 소멸/정지해야 함을 의미.
-                        // (만약 관통 특성이 있어서 false를 반환하면 return하지 않고 다음 충돌체를 마저 탐색한다)
-                        Debug.Log(
-                            $"[ProjectileBase] Sphere cast target hit candidate. Projectile: {name}, Hit: {currentHit.collider.name}, Layer: {LayerMask.LayerToName(hitLayer)}({hitLayer}), Distance: {currentHit.distance}, Point: {currentHit.point}");
-                        if (ExecuteHit(currentHit.collider))
-                        {
-                            return;
-                        }
+                        return;
                     }
                 }
             }
@@ -212,24 +229,42 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
         public void AddMovementBehavior(IMovementBehavior behavior, int priority)
         {
-            if (behavior == null) return;
-            _movementBehaviors.Add(new BehaviorEntry<IMovementBehavior>(behavior, priority));
-            _movementBehaviors.Sort((x, y) => x.Priority.CompareTo(y.Priority)); // 오름차순 정렬
+            InsertByPriority(_movementBehaviors, behavior, priority);
         }
 
         public void AddCollisionBehavior(ICollisionBehavior behavior, int priority)
         {
-            if (behavior == null) return;
-            _collisionBehaviors.Add(new BehaviorEntry<ICollisionBehavior>(behavior, priority));
-            _collisionBehaviors.Sort((x, y) => x.Priority.CompareTo(y.Priority));
-            Debug.Log($"[ProjectileBase] Added collision behavior: {behavior.GetType().Name}, Priority: {priority}, Count: {_collisionBehaviors.Count}");
+            InsertByPriority(_collisionBehaviors, behavior, priority);
         }
 
         public void AddHitBehavior(IHitBehavior behavior, int priority)
         {
+            InsertByPriority(_hitBehaviors, behavior, priority);
+        }
+
+        // 우선순위가 낮은 값부터 실행되도록 제자리에 끼워 넣는다. 우선순위가 같으면 먼저 넣은 행동이 앞에 남는다.
+        private static void InsertByPriority<T>(List<BehaviorEntry<T>> entries, T behavior, int priority) where T : class
+        {
             if (behavior == null) return;
-            _hitBehaviors.Add(new BehaviorEntry<IHitBehavior>(behavior, priority));
-            _hitBehaviors.Sort((x, y) => x.Priority.CompareTo(y.Priority));
+
+            int index = entries.Count;
+            while (index > 0 && entries[index - 1].Priority > priority)
+            {
+                index--;
+            }
+
+            entries.Insert(index, new BehaviorEntry<T>(behavior, priority));
+        }
+
+        /// <summary>이 투사체에 주입된 이동 행동 중 지정한 형식의 첫 번째를 주며, 없으면 null을 준다.</summary>
+        public T FindMovementBehavior<T>() where T : class, IMovementBehavior
+        {
+            for (int i = 0; i < _movementBehaviors.Count; i++)
+            {
+                if (_movementBehaviors[i].Behavior is T match)
+                    return match;
+            }
+            return null;
         }
 
         public T FindHitBehavior<T>() where T : class, IHitBehavior
@@ -248,7 +283,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         public void ExecuteCollision(RaycastHit hitInfo)
         {
             bool hasCollisionBehavior = _collisionBehaviors.Count > 0;
-            Debug.Log($"[ProjectileBase] ExecuteCollision. Hit: {hitInfo.collider.name}, CollisionBehaviors: {_collisionBehaviors.Count}, Velocity: {Velocity}");
 
             _collisionBuffer.Clear();
             for (int i = 0; i < _collisionBehaviors.Count; i++)
@@ -275,26 +309,21 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
             }
         }
 
+        /// <summary>대상에 적중 행동을 실행하고, 그 결과 투사체가 멈췄으면(반환되었으면) true를 준다. 맞을 수 없거나 이미 맞힌 대상, 관통해 계속 나아가는 경우는 false다.</summary>
         public bool ExecuteHit(Collider targetInfo)
         {
             if (targetInfo != null)
             {
                 IProjectileHitTarget hitTarget = targetInfo.GetComponentInParent<IProjectileHitTarget>();
-                Debug.Log(
-                    $"[ProjectileBase] ExecuteHit candidate. Projectile: {name}, TargetCollider: {targetInfo.name}, Layer: {LayerMask.LayerToName(targetInfo.gameObject.layer)}({targetInfo.gameObject.layer}), HasHitTarget: {hitTarget != null}");
 
                 if (hitTarget != null && !hitTarget.CanBeHitBy(this))
                 {
-                    Debug.Log(
-                        $"[ProjectileBase] ExecuteHit rejected by IProjectileHitTarget.CanBeHitBy. Projectile: {name}, TargetCollider: {targetInfo.name}");
                     return false;
                 }
 
                 int targetId = targetInfo.GetInstanceID();
                 if (!_hitTargetIds.Add(targetId))
                 {
-                    Debug.Log(
-                        $"[ProjectileBase] ExecuteHit ignored duplicate target collider. Projectile: {name}, TargetCollider: {targetInfo.name}");
                     return false;
                 }
 
@@ -323,7 +352,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
                 ReleaseOrDestroy();
             }
 
-            return true;
+            return _isReleased;
         }
 
         private bool CanSurviveHit()
@@ -353,7 +382,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         {
             if (targetProjectile == null) return;
 
-            var copiedMovements = new Dictionary<IMovementBehavior, IMovementBehavior>(_movementBehaviors.Count);
             for (int i = 0; i < _movementBehaviors.Count; i++)
             {
                 IMovementBehavior behavior = _movementBehaviors[i].Behavior;
@@ -362,7 +390,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
                     behavior = copyableBehavior.CreateCopy();
                 }
 
-                copiedMovements[_movementBehaviors[i].Behavior] = behavior;
                 targetProjectile.AddMovementBehavior(behavior, _movementBehaviors[i].Priority);
             }
 
@@ -388,10 +415,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
                 if (behavior is ICopyableHitBehavior copyableBehavior)
                 {
                     behavior = copyableBehavior.CreateCopy();
-                }
-                else if (behavior is IMovementLinkedHitBehavior linkedBehavior)
-                {
-                    behavior = linkedBehavior.CreateCopy(copiedMovements);
                 }
 
                 targetProjectile.AddHitBehavior(behavior, _hitBehaviors[i].Priority);
@@ -456,11 +479,11 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
             _hitTargetIds.Clear();
             _isReleased = false;
-            _loggedNoCastHit = false;
             Velocity = Vector3.zero;
             _traveledDistance = 0f;
 
             Launcher = null;
+            ShooterStats = default;
             ChargeRatio = 0f;
             transform.localScale = Vector3.one;
         }

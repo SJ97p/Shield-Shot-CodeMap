@@ -86,10 +86,14 @@ namespace Shield_Shot.Performance.InputComparison
                 NumericStatistics values =
                     NumericStatistics.Create(pair.Value);
 
+                // 시간 통계가 실행당 값이라 호출 수도 그 마커를 기록한 실행 수로 나눈다.
+                double averageCallCountPerRun =
+                    callsByMarker[pair.Key] / (double)pair.Value.Count;
+
                 metricStatistics.Add(
                     new InputComparisonMetricStatistics(
                         pair.Key,
-                        callsByMarker[pair.Key],
+                        averageCallCountPerRun,
                         values));
             }
 
@@ -109,7 +113,7 @@ namespace Shield_Shot.Performance.InputComparison
         public sealed class InputComparisonMetricStatistics
         {
             public string MarkerName { get; }
-            public long TotalCallCount { get; }
+            public double AverageCallCountPerRun { get; }
             public double AverageTotalMilliseconds { get; }
             public double MedianTotalMilliseconds { get; }
             public double P95TotalMilliseconds { get; }
@@ -117,11 +121,11 @@ namespace Shield_Shot.Performance.InputComparison
 
             internal InputComparisonMetricStatistics(
                 string markerName,
-                long totalCallCount,
+                double averageCallCountPerRun,
                 NumericStatistics statistics)
             {
                 MarkerName = markerName;
-                TotalCallCount = totalCallCount;
+                AverageCallCountPerRun = averageCallCountPerRun;
                 AverageTotalMilliseconds = statistics.Average;
                 MedianTotalMilliseconds = statistics.Median;
                 P95TotalMilliseconds = statistics.P95;

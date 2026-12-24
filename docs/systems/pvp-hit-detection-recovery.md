@@ -13,12 +13,12 @@
 
 ## 구조 — 규칙을 지키려고 만든 구조
 
-화살 충돌을 "충돌 후보 찾기 → 피격 대상 확인(`PvpWeaponHitTarget.CanBeHitBy`) → 피해 적용" 단계로 보고, 이름 또는 태그가 `Player`인 피격 범위만 PvP 피격 대상으로 정리합니다(`PvpWeaponActorIdentity`). 그 범위는 루트 기준으로 위치를 보정하고, 그 아래 충돌체만 `PvpWeapon` 레이어로 둡니다.
+화살 충돌을 "충돌 후보 찾기 → 피격 대상 확인(`PvpWeaponHitTarget.CanBeHitBy`) → 피해 적용" 단계로 보고, 이름 또는 태그가 `Player`인 피격 범위만 PvP 피격 대상으로 정리합니다(`PvpWeaponActorIdentity`). 그 범위는 루트 기준으로 위치를 보정하고, 루트와 그 아래 충돌체만 `PvpWeapon` 레이어로 둡니다. 충돌 후보를 찾고 피격 대상에게 알리는 일은 `ProjectileBase`가, 후보를 가까운 순서로 정리하는 일은 `SweepHits`가 맡습니다.
 
 ## 만들며 막힌 문제와 해결
 
 - **문제:** PvP에서 화살이 상대에게 닿아도 피격이 일어나지 않고 그냥 지나갔습니다. 처음에는 피해 처리나 `CanBeHitBy()` 문제처럼 보였지만, 로그상 피격 후보 단계까지 도달하지도 못했습니다.<br>
-  **해결:** 원인을 좁히려고 화살 충돌 단계마다 진단 로그를 넣었습니다.
+  **해결:** 원인을 좁히려고 화살 충돌 단계마다 진단 로그를 넣었습니다. 원인을 찾은 뒤에는 필요 없어 지금 코드에는 없습니다.
 
   ```text
   No sphere cast hit
@@ -42,5 +42,6 @@
 ## 코드에서 확인할 수 있는 지점
 
 - `PvpWeaponActorIdentity`: 피격 범위 정규화와 레이어 설정
+- `ProjectileBase`, `SweepHits`: 충돌 후보 찾기와 처리 순서
 - `PvpWeaponHitTarget`: 피격 대상 확인
 - `PvpWeaponHealth`: 체력과 피해 숫자 표시

@@ -13,17 +13,19 @@
 
 ## 구조 — 규칙을 지키려고 만든 구조
 
-V2는 Unity 입력 수집, 시작 위치 정책, 미세 움직임 필터, 프레임 안 이동 병합, 공격/방어 분기, 제스처 해석, 기존 무기·방패 API 연결을 단계로 나눴습니다. 작은 흔들림은 걸러내기 단계에서, 역할 유지는 분기 단계에서 한 번만 판단하므로 무기와 방패는 정리된 입력만 받습니다.
+V2는 Unity 입력 수집, 시작 위치 정책, 프레임 안 이동 병합, 미세 움직임 필터, 공격/방어 분기, 제스처 해석, 기존 무기·방패 API 연결을 단계로 나눴습니다. 작은 흔들림은 걸러내기 단계에서, 역할 유지는 분기 단계에서 한 번만 판단하므로 무기와 방패는 정리된 입력만 받습니다.
 
 ```text
 Unity Pointer
+ → 화면 밖·UI 위에서 시작한 입력 차단
+ → 프레임 안 이동 병합
  → 작은 움직임 필터
  → 공격 / 방어 분기 (Router)
  → 제스처 해석
  → WeaponAttackInputAdapter / ShieldDefenseInputAdapter
 ```
 
-`PointerMovementThresholdFilter`는 최소 거리보다 작은 움직임을 걸러내고, `CombatPointerRouter`는 시작 위치에서 정한 공격·방어 역할을 손가락이 떨어질 때까지 유지합니다.
+`PointerMovementThresholdFilter`는 최소 거리보다 작은 움직임을 걸러내고, `CombatPointerRouter`는 시작 위치에서 정한 공격·방어 역할을 손가락이 떨어질 때까지 유지합니다. 화면을 공격·방어 영역으로 나누는 규칙은 `CombatInputRegions` 하나에 있고, V1과 V2가 함께 씁니다.
 
 ## 만들며 막힌 문제와 해결
 
@@ -41,7 +43,11 @@ V2의 입력 경계를 네트워크 Tick과 전송 정책에 연결하는 것은
 ## 코드에서 확인할 수 있는 지점
 
 - `UnityPointerSource`, `UnityPointerInputDriver`: Unity 입력을 공통 샘플로 수집
+- `PointerStartBlockFilter`, `PointerMoveCoalescingSink`: 시작 위치에 따른 차단, 프레임 안 이동 병합
 - `PointerMovementThresholdFilter`: 미세 이동 필터링
 - `CombatPointerRouter`: 터치 시작 위치 기반 공격/방어 분기
+- `CombatInputRegions`: 공격·방어 영역 규칙
 - `AttackGestureInterpreter`, `DefenseGestureInterpreter`: 역할별 제스처 해석
+- `AttackChargeCalculator`: 충전 상태와 비율 계산
 - `WeaponAttackInputAdapter`, `ShieldDefenseInputAdapter`: 기존 무기·방패 API 연결
+- `PointerOwnership`: 먼저 잡은 포인터 하나만 무기·방패를 움직이게 하는 판정

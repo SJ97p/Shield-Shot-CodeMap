@@ -17,6 +17,9 @@ namespace Shield_Shot.InputSystem
         // 💡 [핵심] UI에서 시작된 손가락 ID(또는 마우스 -1)를 기억하는 블랙리스트 저장소
         private HashSet<int> uiIgnoredFingers = new HashSet<int>();
 
+        // 마우스는 손가락 번호 대신 -1로 구분한다.
+        private const int MouseFingerId = -1;
+
         private void OnEnable()
         {
             EnhancedTouchSupport.Enable();
@@ -46,7 +49,8 @@ namespace Shield_Shot.InputSystem
                     // [처리 1] 새로운 터치가 시작될 때 UI 위였다면 블랙리스트에 등록
                     if (touch.phase == TouchPhase.Began)
                     {
-                        if (IsUIBlocked(id))
+                        // UI 모듈은 터치를 손가락 순번이 아닌 touchId로 구분한다.
+                        if (IsUIBlocked(touch.touchId))
                         {
                             uiIgnoredFingers.Add(id);
                             continue; // 인게임 라우터로 안 보냄
@@ -83,43 +87,58 @@ namespace Shield_Shot.InputSystem
             bool wasPressedThisFrame = pointer.press.wasPressedThisFrame;
             bool wasReleasedThisFrame = pointer.press.wasReleasedThisFrame;
 
-            int mouseId = -1; // 마우스는 편의상 -1 고정
+            // 한 프레임에 누름과 뗌이 함께 있으면 지금 눌려 있는지로 순서를 가린다.
+            // 눌려 있으면 앞선 누름을 떼고 새로 누른 것이고, 아니면 이번 프레임에 눌렀다 뗀 것이다.
+            bool endedEarlierPress = wasReleasedThisFrame && (!wasPressedThisFrame || isPressed);
+            bool endedThisPress = wasPressedThisFrame && wasReleasedThisFrame && !isPressed;
 
-            // 마우스 클릭 시작 시 UI 위라면 블랙리스트 등록
-            if (wasPressedThisFrame)
+            if (endedEarlierPress)
             {
-                if (IsUIBlocked(mouseId))
-                {
-                    uiIgnoredFingers.Add(mouseId);
-                    return;
-                }
+                EndMousePress(mousePos);
             }
 
-            // 블랙리스트에 있으면 마우스 드래그/업 이벤트 전부 인게임 스킵
-            if (uiIgnoredFingers.Contains(mouseId))
+            if (wasPressedThisFrame)
             {
-                if (wasReleasedThisFrame)
+                BeginMousePress(mousePos);
+
+                if (endedThisPress)
                 {
-                    uiIgnoredFingers.Remove(mouseId);
+                    EndMousePress(mousePos);
                 }
+
                 return;
             }
 
-            // 순수 인게임 마우스 클릭 처리
-            if (wasPressedThisFrame)
-            {
-                touchRouter.ProcessTouch(mouseId, mousePos, TouchPhase.Began);
-            }
-            else if (isPressed)
+            // 블랙리스트에 있으면 마우스 드래그 이벤트는 인게임 스킵
+            if (isPressed && !uiIgnoredFingers.Contains(MouseFingerId))
             {
                 Vector2 delta = pointer.delta.ReadValue();
                 TouchPhase phase = (delta.sqrMagnitude > 0.01f) ? TouchPhase.Moved : TouchPhase.Stationary;
-                touchRouter.ProcessTouch(mouseId, mousePos, phase);
+                touchRouter.ProcessTouch(MouseFingerId, mousePos, phase);
             }
-            else if (wasReleasedThisFrame)
+        }
+
+        // 마우스 클릭 시작 시 UI 위라면 블랙리스트에 등록하고, 아니면 인게임 터치 시작으로 보낸다.
+        private void BeginMousePress(Vector2 mousePos)
+        {
+            if (IsUIBlocked(MouseFingerId))
             {
-                touchRouter.ProcessTouch(mouseId, mousePos, TouchPhase.Ended);
+                uiIgnoredFingers.Add(MouseFingerId);
+                return;
             }
+
+            touchRouter.ProcessTouch(MouseFingerId, mousePos, TouchPhase.Began);
+        }
+
+        // UI에서 시작한 누름은 블랙리스트에서만 풀고, 인게임 누름은 터치 종료로 보낸다.
+        private void EndMousePress(Vector2 mousePos)
+        {
+            if (uiIgnoredFingers.Remove(MouseFingerId))
+            {
+                return;
+            }
+
+            touchRouter.ProcessTouch(MouseFingerId, mousePos, TouchPhase.Ended);
         }
 
         private bool IsUIBlocked(int pointerId)

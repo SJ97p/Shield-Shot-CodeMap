@@ -6,28 +6,17 @@ using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Monster.Status
 {
-    /// <summary>대상에게 걸린 상태 이상의 지속 시간, 주기 피해, 이동 속도 영향을 관리한다.</summary>
+    /// <summary>대상에게 걸린 상태 이상의 시간을 진행시키고 주기 피해 적용과 표시, 적용·제거 알림을 맡는다.</summary>
     public class StatusEffectController : MonoBehaviour
     {
         public event Action<StatusEffectData> EffectAppliedOrRefreshed;
         public event Action<StatusEffectData> EffectRemoved;
 
-        private sealed class RuntimeStatusEffect
-        {
-            public StatusEffectData Data;
-            public float RemainingTime;
-            public float TickTimer;
-
-            public RuntimeStatusEffect(StatusEffectData data)
-            {
-                Data = data;
-                RemainingTime = data.Duration;
-                TickTimer = data.TickInterval;
-            }
-        }
-
-        private readonly Dictionary<string, RuntimeStatusEffect> _activeEffects = new();
-        private readonly List<string> _removeBuffer = new();
+        private readonly StatusEffectState _state = new StatusEffectState();
+        private readonly List<StatusEffectTick> _dueTicks = new();
+        private readonly List<StatusEffectData> _expiredEffects = new();
+        // 주기 피해나 제거 알림 도중에 꺼지면 ClearAll이 겹쳐 불리므로 Update의 목록과 따로 둔다.
+        private readonly List<StatusEffectData> _clearedEffects = new();
 
         private ITakeDamage _damageable;
 
@@ -54,157 +43,83 @@ namespace Shield_Shot.GameplayCore.Monster.Status
 
         private void Update()
         {
-            if (_activeEffects.Count == 0)
+            if (_state.Count == 0)
             {
                 return;
             }
 
-            float deltaTime = Time.deltaTime;
-            _removeBuffer.Clear();
+            _dueTicks.Clear();
+            _expiredEffects.Clear();
+            _state.Advance(Time.deltaTime, _dueTicks, _expiredEffects);
 
-            foreach (var pair in _activeEffects)
+            ApplyDueTicks();
+
+            for (int i = 0; i < _expiredEffects.Count; i++)
             {
-                RuntimeStatusEffect effect = pair.Value;
-
-                effect.RemainingTime -= deltaTime;
-
-                if (effect.Data.IsDamageOverTime)
-                {
-                    effect.TickTimer -= deltaTime;
-
-                    if (effect.TickTimer <= 0f)
-                    {
-                        ApplyTickDamage(effect.Data);
-
-                        // 주기 피해로 죽어 꺼지면 OnDisable이 목록을 비우므로 순회를 멈춘다.
-                        if (!isActiveAndEnabled)
-                        {
-                            return;
-                        }
-
-                        effect.TickTimer += effect.Data.TickInterval;
-                    }
-                }
-
-                if (effect.RemainingTime <= 0f)
-                {
-                    _removeBuffer.Add(pair.Key);
-                }
-            }
-
-            for (int i = 0; i < _removeBuffer.Count; i++)
-            {
-                RemoveEffect(_removeBuffer[i]);
+                EffectRemoved?.Invoke(_expiredEffects[i]);
             }
         }
 
         /// <summary>상태 이상을 새로 걸거나 같은 ID를 갱신하고 적용 이벤트를 알린다.</summary>
         public void ApplyOrRefresh(StatusEffectData newEffect)
         {
-            if (newEffect.Type == StatusEffectType.None || newEffect.Duration <= 0f)
+            if (_state.ApplyOrRefresh(newEffect, out StatusEffectData activeEffect))
             {
-                return;
+                EffectAppliedOrRefreshed?.Invoke(activeEffect);
             }
-
-            string statusID = newEffect.StatusID;
-
-            if (!_activeEffects.TryGetValue(statusID, out RuntimeStatusEffect currentEffect))
-            {
-                _activeEffects.Add(statusID, new RuntimeStatusEffect(newEffect));
-                EffectAppliedOrRefreshed?.Invoke(newEffect);
-                return;
-            }
-
-            RefreshEffect(currentEffect, newEffect);
-            EffectAppliedOrRefreshed?.Invoke(currentEffect.Data);
         }
 
         /// <summary>걸린 상태 이상을 모두 제거하고 각각 제거 이벤트를 알린다.</summary>
         public void ClearAll()
         {
-            if (_activeEffects.Count > 0)
+            if (_state.Count == 0)
             {
-                _removeBuffer.Clear();
-
-                foreach (var pair in _activeEffects)
-                {
-                    _removeBuffer.Add(pair.Key);
-                }
-
-                for (int i = 0; i < _removeBuffer.Count; i++)
-                {
-                    RemoveEffect(_removeBuffer[i]);
-                }
-
                 return;
             }
 
-            _activeEffects.Clear();
+            _clearedEffects.Clear();
+            _state.Clear(_clearedEffects);
+
+            for (int i = 0; i < _clearedEffects.Count; i++)
+            {
+                EffectRemoved?.Invoke(_clearedEffects[i]);
+            }
         }
 
         /// <summary>해당 ID의 상태 이상이 걸려 있는지 알려 준다.</summary>
         public bool HasEffect(string statusID)
         {
-            return !string.IsNullOrWhiteSpace(statusID) && _activeEffects.ContainsKey(statusID);
+            return _state.Has(statusID);
         }
 
         /// <summary>해당 종류의 상태 이상이 하나라도 걸려 있는지 알려 준다.</summary>
         public bool HasEffectType(StatusEffectType type)
         {
-            foreach (var pair in _activeEffects)
-            {
-                if (pair.Value.Data.Type == type)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return _state.HasType(type);
         }
 
         /// <summary>빙결이나 기절이면 0, 아니면 가장 강한 둔화 배율을 돌려준다.</summary>
         public float GetMovementSpeedMultiplier()
         {
-            float multiplier = 1f;
-
-            foreach (var pair in _activeEffects)
-            {
-                StatusEffectData data = pair.Value.Data;
-
-                if (data.Type == StatusEffectType.Frozen ||
-                    data.Type == StatusEffectType.Stun)
-                {
-                    return 0f;
-                }
-
-                if (data.Type == StatusEffectType.Slow)
-                {
-                    multiplier = Mathf.Min(multiplier, data.SlowMultiplier);
-                }
-            }
-
-            return multiplier;
+            return _state.GetMovementSpeedMultiplier();
         }
 
-        private void RefreshEffect(RuntimeStatusEffect currentEffect, StatusEffectData newEffect)
+        private void ApplyDueTicks()
         {
-            StatusEffectData currentData = currentEffect.Data;
-
-            bool newEffectIsStronger = newEffect.DamagePerSecond > currentData.DamagePerSecond;
-
-            if (newEffectIsStronger)
+            for (int i = 0; i < _dueTicks.Count; i++)
             {
-                currentEffect.Data = newEffect;
-                currentEffect.RemainingTime = newEffect.Duration;
-                currentEffect.TickTimer = newEffect.TickInterval;
-                return;
-            }
+                StatusEffectTick tick = _dueTicks[i];
 
-            currentEffect.RemainingTime = Mathf.Max(currentEffect.RemainingTime, newEffect.Duration);
+                for (int count = 0; count < tick.Count; count++)
+                {
+                    ApplyTickDamage(tick.Effect);
 
-            if (currentEffect.TickTimer <= 0f && currentEffect.Data.TickInterval > 0f)
-            {
-                currentEffect.TickTimer = currentEffect.Data.TickInterval;
+                    // 주기 피해로 죽어 꺼지면 OnDisable이 남은 효과를 비우므로 더 주지 않는다.
+                    if (!isActiveAndEnabled)
+                    {
+                        return;
+                    }
+                }
             }
         }
 
@@ -233,18 +148,6 @@ namespace Shield_Shot.GameplayCore.Monster.Status
                     effect.VfxAutoReleaseTime
                 );
             }
-        }
-
-        private void RemoveEffect(string statusID)
-        {
-            if (string.IsNullOrWhiteSpace(statusID) ||
-                !_activeEffects.TryGetValue(statusID, out RuntimeStatusEffect effect))
-            {
-                return;
-            }
-
-            _activeEffects.Remove(statusID);
-            EffectRemoved?.Invoke(effect.Data);
         }
     }
 }

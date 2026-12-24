@@ -13,7 +13,7 @@
 
 ## 구조 — 규칙을 지키려고 만든 구조
 
-모든 칸의 상태를 네트워크로 보내지 않고, 시드와 생성 규칙을 공유해 같은 결과를 각자 만들게 했습니다.
+모든 칸의 상태를 네트워크로 보내지 않고, 시드와 생성 규칙을 공유해 같은 결과를 각자 만들게 했습니다. 시드를 제한 시간 안에 받지 못한 화면은 다른 전장으로 싸우게 되므로, 대전을 이어 가지 않고 로비로 돌아갑니다.
 
 ```text
 StateAuthority
@@ -30,4 +30,5 @@ StateAuthority
 ## 코드에서 확인할 수 있는 지점
 
 - `PvpMatchStateController`, `PvpBattleSceneController`: `ArenaSeed` 공유와 전장 생성 시작
-- `ArenaTerrainPainter`: 시드·테마 기반 지형 생성
+- `ArenaTerrainPainter`, `ArenaPondPlacer`: 시드·테마 기반 지형 생성과 물웅덩이 배치
+- `ArenaRandomReflectWallBuilder`, `CellRectPlacer`: 시드 기반 반사벽 생성과 겹치지 않는 칸 고르기

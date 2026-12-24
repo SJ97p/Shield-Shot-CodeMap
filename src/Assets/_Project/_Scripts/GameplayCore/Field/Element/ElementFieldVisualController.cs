@@ -125,15 +125,6 @@ namespace Shield_Shot.GameplayCore.Field
             }
         }
 
-        private void ShowTerrainTile(Vector2Int coord, TerrainElementType terrain)
-        {
-            Renderer tile = GetOrCreateTile(coord);
-            ApplyTileTransform(tile.transform, coord);
-            ApplyTerrainTileMaterial(tile, terrain);
-            ApplyTileColor(tile, GetTerrainElementColor(terrain));
-            tile.gameObject.SetActive(true);
-        }
-
         private Renderer GetOrCreateTile(Vector2Int coord)
         {
             if (_activeTiles.TryGetValue(coord, out Renderer existingTile) &&
@@ -245,29 +236,6 @@ namespace Shield_Shot.GameplayCore.Field
             }
         }
 
-        private void ApplyTerrainTileMaterial(Renderer tile, TerrainElementType terrain)
-        {
-            if (tile == null)
-            {
-                return;
-            }
-
-            Material material = terrain switch
-            {
-                TerrainElementType.Ice => _frozenTerrainMaterial != null
-                    ? _frozenTerrainMaterial
-                    : _iceTileMaterial != null
-                        ? _iceTileMaterial
-                        : _tileMaterial,
-                _ => _tileMaterial
-            };
-
-            if (material != null && tile.sharedMaterial != material)
-            {
-                tile.sharedMaterial = material;
-            }
-        }
-
         private void ApplyTileColor(Renderer tile, Color color)
         {
             if (tile == null)
@@ -309,16 +277,6 @@ namespace Shield_Shot.GameplayCore.Field
                 ElementType.Lightning => _lightningColor,
                 ElementType.Wind => _windColor,
                 ElementType.Water => _waterColor,
-                _ => Color.clear
-            };
-        }
-
-        private Color GetTerrainElementColor(TerrainElementType terrain)
-        {
-            return terrain switch
-            {
-                TerrainElementType.Ice => _iceColor,
-                TerrainElementType.Water => _waterColor,
                 _ => Color.clear
             };
         }

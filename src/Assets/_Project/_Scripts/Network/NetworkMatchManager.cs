@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Fusion;
 using Fusion.Sockets;
+using Shield_Shot.Core.SceneFlow;
 using Shield_Shot.GameplayCore.Network.Match;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -30,13 +31,19 @@ namespace Shield_Shot.GameplayCore.Network
         public event Action<MatchContext> QuickMatchSucceeded;
         public event Action<string> QuickMatchFailed;
         public event Action QuickMatchCanceled;
-        public event Action MatchEnded;
 
-        public NetworkRunner CurrentRunner => _currentRunner;
         public MatchContext CurrentMatchContext { get; private set; }
-        public bool IsStarting => _isStarting;
-        public bool IsMatched => _isMatched;
         public bool IsInMatch => _currentRunner != null && _currentRunner.IsRunning;
+
+        /// <summary>매치 관리자가 러너를 갖고 있으면 그 러너를 주고, 관리자나 러너가 없으면 false를 준다.</summary>
+        public static bool TryGetCurrentRunner(out NetworkRunner runner)
+        {
+            runner = TryGetInstance(out NetworkMatchManager matchManager)
+                ? matchManager._currentRunner
+                : null;
+
+            return runner != null;
+        }
 
         /// <summary>현재 매치 정보를 주며, 없으면 두 명이 접속한 경우에만 새로 만들어 저장한다.</summary>
         public bool TryEnsureCurrentMatchContext(out MatchContext matchContext)
@@ -53,7 +60,7 @@ namespace Shield_Shot.GameplayCore.Network
                 return false;
             }
 
-            CurrentMatchContext = LocalMatchContextBuilder.Build(_currentRunner, _gameSceneName);
+            CurrentMatchContext = LocalMatchContextBuilder.Build(_currentRunner);
             MatchContextStore.Set(CurrentMatchContext);
 
             matchContext = CurrentMatchContext;
@@ -119,22 +126,6 @@ namespace Shield_Shot.GameplayCore.Network
             NotifyQuickMatchCanceled();
         }
 
-        /// <summary>러너를 종료하고 매치 종료 이벤트를 알리며, 러너가 없으면 아무것도 하지 않는다.</summary>
-        public async void LeaveMatch()
-        {
-            if (_currentRunner == null)
-            {
-                return;
-            }
-
-            NetworkRunner runner = _currentRunner;
-            CleanupRunnerReferenceOnly();
-
-            await runner.Shutdown();
-
-            MatchEnded?.Invoke();
-        }
-
         /// <summary>두 명이 모이면 매치 정보를 저장해 성공을 알리고, 서버는 대전 씬을 불러온다.</summary>
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
@@ -153,7 +144,7 @@ namespace Shield_Shot.GameplayCore.Network
                 return;
             }
 
-            MatchContext matchContext = LocalMatchContextBuilder.Build(runner, _gameSceneName);
+            MatchContext matchContext = LocalMatchContextBuilder.Build(runner);
 
             CurrentMatchContext = matchContext;
             MatchContextStore.Set(matchContext);
@@ -167,16 +158,12 @@ namespace Shield_Shot.GameplayCore.Network
             }
         }
 
-        /// <summary>매칭이 성사된 상태에서 누가 나가면 매치 종료를 알린다.</summary>
+        /// <summary>누가 나가면 매칭 성사 표시를 해제한다.</summary>
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
         {
             Debug.Log($"[NetworkMatchManager] Player left: {player}");
 
-            if (_isMatched)
-            {
-                _isMatched = false;
-                MatchEnded?.Invoke();
-            }
+            _isMatched = false;
         }
 
         /// <summary>현재 러너가 종료되면 러너 참조와 매치 정보를 비운다.</summary>

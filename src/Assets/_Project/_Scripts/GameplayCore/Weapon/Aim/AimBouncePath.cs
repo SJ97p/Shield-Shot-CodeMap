@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Shield_Shot.Core.Sweep;
+using Shield_Shot.GameplayCore.Weapon.Projectile;
 using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Weapon.Aim
@@ -8,7 +10,7 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
     {
         private readonly List<Vector3> _points = new List<Vector3>();
 
-        /// <summary>벽에서 반사되는 조준선 점 목록을 계산하며, 돌려준 목록은 다음 호출 때 다시 쓴다.</summary>
+        /// <summary>실제 투사체와 같은 벽 판정과 반사 규칙으로 조준선 점 목록을 계산하며, 돌려준 목록은 다음 호출 때 다시 쓴다.</summary>
         public List<Vector3> Calculate(
             Vector3 origin,
             Vector3 direction,
@@ -28,37 +30,36 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
 
             while (remainingDistance > 0f)
             {
-                if (TryCastPrediction(curOrigin, curDir, remainingDistance, castRadius, wallLayerMask, out RaycastHit hit))
-                {
-                    Vector3 incomingDir = curDir;
-                    remainingDistance -= Mathf.Max(hit.distance, 0.001f);
-                    Vector3 bouncePoint = GetBouncePoint(hit, castRadius);
-
-                    if (remainingBounceCount <= 0)
-                    {
-                        _points.Add(bouncePoint);
-                        break;
-                    }
-
-                    remainingBounceCount--;
-                    curDir = Vector3.Reflect(incomingDir, hit.normal);
-
-                    curDir.y = 0f;
-                    curDir = curDir.normalized;
-                    AddBounceCornerPoints(_points, bouncePoint, incomingDir, curDir, cornerInset);
-                    curOrigin = bouncePoint + curDir * 0.01f;
-                }
-                else
+                if (!TryFindWall(curOrigin, curDir, remainingDistance, castRadius, wallLayerMask, out RaycastHit hit))
                 {
                     _points.Add(curOrigin + curDir * remainingDistance);
                     return _points;
                 }
+
+                Vector3 incomingDir = curDir;
+                remainingDistance -= Mathf.Max(hit.distance, 0.001f);
+
+                // 튕긴 뒤 위치와 방향은 실제 투사체의 반사 행동과 같은 부품으로 구한다.
+                Vector3 surfaceNormal = ProjectileWallBounce.SurfaceNormal(hit.normal);
+                Vector3 bouncePoint = ProjectileWallBounce.ExitPosition(hit.point, surfaceNormal, castRadius);
+
+                if (remainingBounceCount <= 0)
+                {
+                    _points.Add(bouncePoint);
+                    break;
+                }
+
+                remainingBounceCount--;
+                curDir = ProjectileWallBounce.MirrorDirection(incomingDir, hit.normal);
+                AddBounceCornerPoints(_points, bouncePoint, incomingDir, curDir, cornerInset);
+                curOrigin = bouncePoint;
             }
 
             return _points;
         }
 
-        private static bool TryCastPrediction(
+        // 실제 투사체처럼 가까운 결과부터 보고, 시작부터 닿아 있던 벽에서 멀어지는 중이면 넘긴다.
+        private static bool TryFindWall(
             Vector3 origin,
             Vector3 direction,
             float distance,
@@ -66,22 +67,28 @@ namespace Shield_Shot.GameplayCore.Weapon.Aim
             LayerMask wallLayerMask,
             out RaycastHit hit)
         {
-            if (castRadius > 0f)
+            int hitCount = SweepHits.CastSorted(
+                origin,
+                castRadius,
+                direction,
+                distance,
+                wallLayerMask.value,
+                QueryTriggerInteraction.Collide,
+                out RaycastHit[] hits);
+
+            for (int i = 0; i < hitCount; i++)
             {
-                return Physics.SphereCast(origin, castRadius, direction, out hit, distance, wallLayerMask);
+                if (SweepHits.IsLeavingStartOverlap(hits[i], direction))
+                {
+                    continue;
+                }
+
+                hit = hits[i];
+                return true;
             }
 
-            return Physics.Raycast(origin, direction, out hit, distance, wallLayerMask);
-        }
-
-        private static Vector3 GetBouncePoint(RaycastHit hit, float castRadius)
-        {
-            if (castRadius <= 0f || hit.normal.sqrMagnitude <= 0.0001f)
-            {
-                return hit.point;
-            }
-
-            return hit.point + hit.normal.normalized * castRadius;
+            hit = default;
+            return false;
         }
 
         private static void AddBounceCornerPoints(

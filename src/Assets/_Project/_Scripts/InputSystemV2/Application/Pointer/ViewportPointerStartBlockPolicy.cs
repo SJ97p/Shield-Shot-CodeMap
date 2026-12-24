@@ -19,18 +19,12 @@ namespace Shield_Shot.InputSystemV2.Application
                     nameof(viewportProvider));
         }
 
-        /// <summary>시작 위치가 화면 영역 밖이거나 영역 크기가 잘못되면 true를 돌려준다.</summary>
+        /// <summary>시작 위치가 화면 영역 밖이면 true를 돌려준다.</summary>
         public bool ShouldBlock(
             in PointerSample beganSample)
         {
             Rect viewport =
                 viewportProvider.CurrentViewport;
-
-            if (viewport.width <= 0f ||
-                viewport.height <= 0f)
-            {
-                return true;
-            }
 
             return !viewport.Contains(
                 beganSample.ScreenPosition);

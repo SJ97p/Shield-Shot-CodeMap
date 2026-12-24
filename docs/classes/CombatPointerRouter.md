@@ -8,14 +8,16 @@
 
 ## 협력 객체
 
-- `ICombatInputChannelResolver`: 현재 레이아웃에서 입력 채널 판정
-- 공격 `IPointerGestureSink`
-- 방어 `IPointerGestureSink`
+- `ICombatInputChannelResolver`: 현재 레이아웃에서 입력 채널 판정. 구현인 `SplitCombatInputChannelResolver`는 영역 규칙을 `CombatInputRegions`에서 받는다
+- 공격 `IPointerSampleSink`: 공격 쪽 `PointerGestureTracker`
+- 방어 `IPointerSampleSink`: 방어 쪽 `PointerGestureTracker`
 
 ## 설계 이유
 
-Router가 좌우·상하 계산식까지 소유하면 설정 정책과 전달 책임이 함께 바뀐다. 영역 계산은 Resolver로 분리하고 Router는 채널별 전달과 활성 포인터 추적에 집중한다.
+Router가 좌우·상하 계산식까지 소유하면 설정 정책과 전달 책임이 함께 바뀐다. 영역 계산은 Resolver와 `CombatInputRegions`로 분리하고 Router는 채널별 전달과 활성 포인터 추적에 집중한다.
 
 ## 소스
 
 - `src/Assets/_Project/_Scripts/InputSystemV2/Application/Combat/CombatPointerRouter.cs`
+- `src/Assets/_Project/_Scripts/InputSystemV2/Application/Combat/SplitCombatInputChannelResolver.cs`
+- `src/Assets/_Project/_Scripts/InputSystem/CombatInputRegions.cs`

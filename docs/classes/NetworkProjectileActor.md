@@ -4,7 +4,7 @@
 
 ## 맡은 일
 
-네트워크 화살의 이동(`FixedUpdateNetwork`)과 피격·충돌 연출 전달(`RPC_PlayHitVfx`, `RPC_PlayCollisionVfx`)을 맡습니다.
+네트워크 화살의 이동(`FixedUpdateNetwork`)과 피격·충돌 연출 전달(`RPC_PlayHitVfx`, `RPC_PlayCollisionVfx`), 분열한 자식 화살의 네트워크 생성을 맡습니다. 이동과 충돌 계산은 권한 쪽에서 `ProjectileBase.Simulate`를 불러 진행하고, 자식이 물려받는 값은 `SplitChildInheritance`가 정합니다.
 
 ## 설계 이유
 

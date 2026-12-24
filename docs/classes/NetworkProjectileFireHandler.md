@@ -4,7 +4,9 @@
 
 ## 맡은 일
 
-PvP 발사 요청, 화살 생성, 증강 전송 묶음 생성, 화살 초기화, 조준선에 실제 발사 기준 제공을 맡습니다(`Fire → RPC_RequestFire → SpawnProjectile`).
+PvP 발사 요청, 화살 생성과 초기화, 조준선에 실제 발사 기준 제공을 맡습니다(`Fire → RPC_RequestFire → SpawnProjectile`).
+
+초기화에 필요한 일은 나눠 맡깁니다. 증강 전송 묶음은 `PvpProjectileAugmentSnapshotProvider`가 만들고, 피해와 속도는 `ProjectileBase.LoadShot`이 싣고, 증강 행동은 `NetworkProjectileAugmentApplier`가 붙입니다. 활을 최대 충전으로 쏜 화살에 더할 관통 횟수는 `BowFullChargePierce`가 정합니다.
 
 ## 설계 이유
 
@@ -13,3 +15,5 @@ PvP 발사 요청, 화살 생성, 증강 전송 묶음 생성, 화살 초기화,
 ## 소스
 
 - `src/Assets/_Project/_Scripts/Network/PvP/Projectile/NetworkProjectileFireHandler.cs`
+- `src/Assets/_Project/_Scripts/Network/PvP/Augment/PvpProjectileAugmentSnapshotProvider.cs`
+- `src/Assets/_Project/_Scripts/GameplayCore/Weapon/Projectile/BowFullChargePierce.cs`

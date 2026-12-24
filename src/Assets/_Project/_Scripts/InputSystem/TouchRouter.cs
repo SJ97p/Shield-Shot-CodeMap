@@ -21,51 +21,31 @@ namespace Shield_Shot.InputSystem
         /// <summary>시작한 위치로 영역을 정해 뗄 때까지 같은 분석기에 전달하며, 설정 관리자가 없으면 무시한다.</summary>
         public void ProcessTouch(int fingerId, Vector2 touchPos, TouchPhase phase)
         {
-            if (GameSettingsManager.Instance == null) return;
-
-            InputSettings settings = GameSettingsManager.Instance.Input;
-
-            float screenWidth = Screen.width;
-            float screenHeight = Screen.height;
+            if (!GameSettingsManager.TryGetInstance(out GameSettingsManager settingsManager)) return;
 
             InputZone targetZone;
 
             // 1. 터치 시작(Began) 시 배송지 판정 및 등록
             if (phase == TouchPhase.Began)
             {
-                bool isFirstHalf = false;
+                InputSettings settings = settingsManager.Input;
 
-                float splitRatio =
-                    Mathf.Clamp(
-                        settings.splitRatio,
-                        0.01f,
-                        0.99f);
+                Rect screenRect =
+                    new Rect(
+                        0f,
+                        0f,
+                        Screen.width,
+                        Screen.height);
 
-                if (settings.splitMode == SplitMode.LeftRight)
-                {
-                    float boundary =
-                        screenWidth * splitRatio;
-
-                    isFirstHalf =
-                        touchPos.x < boundary;
-                }
-                else if (settings.splitMode == SplitMode.TopBottom)
-                {
-                    float boundary =
-                        screenHeight * splitRatio;
-
-                    isFirstHalf =
-                        touchPos.y < boundary;
-                }
-
-                if (isFirstHalf)
-                {
-                    targetZone = settings.isInverted ? InputZone.Attack : InputZone.Defend;
-                }
-                else
-                {
-                    targetZone = settings.isInverted ? InputZone.Defend : InputZone.Attack;
-                }
+                targetZone =
+                    CombatInputRegions.ZoneAt(
+                        screenRect,
+                        CombatInputRegions.AxisOf(
+                            settings.splitMode),
+                        InputSettings.SanitizeSplitRatio(
+                            settings.splitRatio),
+                        settings.isInverted,
+                        touchPos);
 
                 fingerRoutingTable[fingerId] = targetZone;
             }

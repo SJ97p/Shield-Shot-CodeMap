@@ -1,28 +1,28 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Shield_Shot.Core.SceneFlow
 {
-    /// <summary>씬 전환의 출발지, 목적지, 사유와 함께 넘길 값들을 담는다.</summary>
+    /// <summary>씬 전환의 목적지와 함께 넘길 값들을 담는다.</summary>
     public sealed class SceneTransitionData
     {
-        public SceneType FromScene { get; }
         public SceneType ToScene { get; }
-        public SceneTransitionReason Reason { get; }
-        public DateTime CreatedAt { get; }
 
         private readonly Dictionary<string, object> _payloads = new();
 
+        /// <summary>목적지 씬만 정한 빈 전환 데이터를 만든다.</summary>
+        public SceneTransitionData(SceneType toScene)
+        {
+            ToScene = toScene;
+        }
+
+        /// <summary>출발지와 사유를 함께 넘기던 호출부가 쓰는 생성자이며, 목적지만 보관한다.</summary>
         public SceneTransitionData(
     SceneType fromScene,
     SceneType toScene,
     SceneTransitionReason reason)
+            : this(toScene)
         {
-            FromScene = fromScene;
-            ToScene = toScene;
-            Reason = reason;
-            CreatedAt = DateTime.UtcNow;
         }
         /// <summary>키에 값을 저장하거나 덮어쓰며, 키가 비어 있으면 무시한다.</summary>
         public void Set<T>(string key, T value)
@@ -57,11 +57,6 @@ namespace Shield_Shot.Core.SceneFlow
 
             value = typedValue;
             return true;
-        }
-        /// <summary>해당 키로 저장된 값이 있는지 알려 준다.</summary>
-        public bool Has(string key)
-        {
-            return !string.IsNullOrWhiteSpace(key) && _payloads.ContainsKey(key);
         }
     }
 }

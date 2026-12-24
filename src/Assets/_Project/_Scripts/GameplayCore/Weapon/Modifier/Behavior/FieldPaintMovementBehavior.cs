@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Shield_Shot.GameplayCore.Field;
 using Shield_Shot.GameplayCore.Monster.Movement;
 using UnityEngine;
@@ -11,11 +10,6 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         private readonly ElementPaintContext _paintContext;
         private readonly float _duration;
         private readonly float _radius;
-
-        public FieldPaintMovementBehavior(ElementType element, float duration, float radius)
-            : this(new ElementPaintContext(element), duration, radius)
-        {
-        }
 
         public FieldPaintMovementBehavior(ElementType element, int elementLevel, float duration, float radius)
             : this(new ElementPaintContext(element, elementLevel), duration, radius)
@@ -93,9 +87,8 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
 
         public WindFieldProjectileBoostBehavior(int level, float baseBoostDuration, float durationPerLevel, float baseSpeedMultiplier, float speedMultiplierPerLevel)
         {
-            int safeLevel = Mathf.Max(1, level);
-            _boostDuration = Mathf.Max(0f, baseBoostDuration + durationPerLevel * (safeLevel - 1));
-            _speedMultiplier = Mathf.Max(1f, baseSpeedMultiplier + speedMultiplierPerLevel * (safeLevel - 1));
+            _boostDuration = Mathf.Max(0f, BehaviorLevelFormula.Linear(baseBoostDuration, durationPerLevel, level));
+            _speedMultiplier = Mathf.Max(1f, BehaviorLevelFormula.Linear(baseSpeedMultiplier, speedMultiplierPerLevel, level));
         }
 
         private WindFieldProjectileBoostBehavior(WindFieldProjectileBoostBehavior source)
@@ -147,48 +140,32 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         }
     }
 
-    public sealed class WindBoostKnockbackHitBehavior : IHitBehavior, IMovementLinkedHitBehavior
+    public sealed class WindBoostKnockbackHitBehavior : IHitBehavior
     {
-        private readonly WindFieldProjectileBoostBehavior _boostBehavior;
         private readonly float _knockbackSpeed;
         private readonly float _knockbackDuration;
 
-        public WindBoostKnockbackHitBehavior(WindFieldProjectileBoostBehavior boostBehavior, int level, float baseKnockbackSpeed, float knockbackSpeedPerLevel, float knockbackDuration)
+        public WindBoostKnockbackHitBehavior(int level, float baseKnockbackSpeed, float knockbackSpeedPerLevel, float knockbackDuration)
         {
-            _boostBehavior = boostBehavior;
-            int safeLevel = Mathf.Max(1, level);
-            _knockbackSpeed = Mathf.Max(0f, baseKnockbackSpeed + knockbackSpeedPerLevel * (safeLevel - 1));
+            _knockbackSpeed = Mathf.Max(0f, BehaviorLevelFormula.Linear(baseKnockbackSpeed, knockbackSpeedPerLevel, level));
             _knockbackDuration = Mathf.Max(0f, knockbackDuration);
         }
 
-        private WindBoostKnockbackHitBehavior(WindBoostKnockbackHitBehavior source, WindFieldProjectileBoostBehavior boostBehavior)
-        {
-            _boostBehavior = boostBehavior;
-            _knockbackSpeed = source._knockbackSpeed;
-            _knockbackDuration = source._knockbackDuration;
-        }
-
-        /// <summary>자식 투사체의 바람 가속을 보고 밀어낼지 정하는 복사본을 만든다.</summary>
-        public IHitBehavior CreateCopy(IReadOnlyDictionary<IMovementBehavior, IMovementBehavior> copiedMovements)
-        {
-            WindFieldProjectileBoostBehavior copiedBoost =
-                _boostBehavior != null &&
-                copiedMovements.TryGetValue(_boostBehavior, out IMovementBehavior copied)
-                    ? copied as WindFieldProjectileBoostBehavior
-                    : _boostBehavior;
-
-            return new WindBoostKnockbackHitBehavior(this, copiedBoost);
-        }
-
-        /// <summary>바람 가속 중에 맞은 이동 가능한 대상을 진행 방향으로 밀어낸다.</summary>
+        /// <summary>맞힌 투사체가 바람 가속 중이면 이동 가능한 대상을 진행 방향으로 밀어낸다.</summary>
         public void OnHit(ProjectileBase projectile, Collider targetInfo)
         {
             if (projectile == null ||
                 targetInfo == null ||
-                _boostBehavior == null ||
-                !_boostBehavior.IsBoostActive ||
                 _knockbackSpeed <= 0f ||
                 _knockbackDuration <= 0f)
+            {
+                return;
+            }
+
+            // 가속 상태는 맞힌 투사체가 지금 가진 가속 행동에서 읽어, 복사된 자식 투사체도 자기 것을 본다.
+            WindFieldProjectileBoostBehavior boostBehavior =
+                projectile.FindMovementBehavior<WindFieldProjectileBoostBehavior>();
+            if (boostBehavior == null || !boostBehavior.IsBoostActive)
             {
                 return;
             }

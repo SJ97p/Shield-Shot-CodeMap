@@ -48,8 +48,8 @@ namespace Shield_Shot.InputSystemV2.Combat.Domain
                     nameof(chargeState));
             }
 
-            if (!IsFinite(aimVector.x) ||
-                !IsFinite(aimVector.y))
+            if (!float.IsFinite(aimVector.x) ||
+                !float.IsFinite(aimVector.y))
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(aimVector));
@@ -79,12 +79,6 @@ namespace Shield_Shot.InputSystemV2.Combat.Domain
             AimVector = aimVector;
             ChargeRatio = chargeRatio;
             Timestamp = timestamp;
-        }
-
-        private static bool IsFinite(float value)
-        {
-            return !float.IsNaN(value) &&
-                   !float.IsInfinity(value);
         }
     }
 }

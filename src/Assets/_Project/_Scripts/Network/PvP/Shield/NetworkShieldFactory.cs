@@ -60,7 +60,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             if (prefab == null)
             {
-                Debug.LogError($"[ShieldSpawnSetup] Shield prefab missing. ShieldId: {shieldId}");
+                Debug.LogError($"[NetworkShieldFactory] Shield prefab missing. ShieldId: {shieldId}");
                 return false;
             }
 
@@ -83,7 +83,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             if (skillShield == null)
             {
-                Debug.LogError("[ShieldSpawnSetup] SkillShield is missing.");
+                Debug.LogError("[NetworkShieldFactory] SkillShield is missing.");
                 Object.Destroy(shieldObj);
                 shield = default;
                 return false;
@@ -125,7 +125,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
 
             if (ItemDataParsingManager.Instance == null)
             {
-                Debug.LogWarning($"[ShieldSpawnSetup] ItemDataParsingManager is missing. ShieldId: {shieldId}");
+                Debug.LogWarning($"[NetworkShieldFactory] ItemDataParsingManager is missing. ShieldId: {shieldId}");
                 return null;
             }
 
@@ -147,7 +147,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return layer;
             }
 
-            Debug.LogWarning("[ShieldSpawnSetup] PvpShield layer is missing.");
+            Debug.LogWarning("[NetworkShieldFactory] PvpShield layer is missing.");
             return -1;
         }
 

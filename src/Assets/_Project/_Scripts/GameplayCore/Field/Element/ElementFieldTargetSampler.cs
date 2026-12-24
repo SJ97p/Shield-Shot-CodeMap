@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Shield_Shot.Core.Geometry;
 using Shield_Shot.GameplayCore.Monster.Status;
 using UnityEngine;
 
@@ -54,13 +55,7 @@ namespace Shield_Shot.GameplayCore.Field
             _collidersByTarget.Remove(targetId);
         }
 
-        /// <summary>모든 Collider 기록을 지운다.</summary>
-        public void Clear()
-        {
-            _collidersByTarget.Clear();
-        }
-
-        /// <summary>대상이 걸친 칸 가운데 우선순위가 높은 활성 칸을, 없으면 얼음 지형 칸을 찾는다.</summary>
+        /// <summary>대상이 걸친 칸 가운데 걸 상태 이상이 있고 우선순위가 높은 활성 칸을, 없으면 얼음 지형 칸을 찾는다.</summary>
         public bool TryFindCell(
             ElementFieldGrid grid,
             StatusEffectController target,
@@ -88,7 +83,8 @@ namespace Shield_Shot.GameplayCore.Field
             for (int i = 0; i < sampleCount; i++)
             {
                 if (!grid.TryGetCellData(_samplePoints[i], out ElementFieldCellData cellData) ||
-                    !cellData.IsActive)
+                    !cellData.IsActive ||
+                    !ElementFieldStatusRule.HasStatusEffect(cellData.CurrentElement))
                 {
                     continue;
                 }
@@ -119,14 +115,21 @@ namespace Shield_Shot.GameplayCore.Field
         {
             for (int i = 0; i < sampleCount; i++)
             {
-                if (!grid.TryGetCellData(_samplePoints[i], out ElementFieldCellData cellData) ||
-                    cellData.TerrainElement != TerrainElementType.Ice)
+                if (!grid.TryGetCellData(_samplePoints[i], out ElementFieldCellData cellData))
+                {
+                    continue;
+                }
+
+                ElementType terrainEffectElement =
+                    ElementFieldStatusRule.TerrainEffectElement(cellData.TerrainElement);
+
+                if (terrainEffectElement == ElementType.None)
                 {
                     continue;
                 }
 
                 bestCellData = cellData;
-                bestCellData.CurrentElement = ElementType.Ice;
+                bestCellData.CurrentElement = terrainEffectElement;
                 bestCellData.LastReactionType = ElementReactionType.None;
                 return true;
             }
@@ -210,8 +213,7 @@ namespace Shield_Shot.GameplayCore.Field
                 colliders = CacheColliders(target);
             }
 
-            bool hasBounds = false;
-            bounds = default;
+            BoundsUnion union = default;
 
             for (int i = 0; i < colliders.Length; i++)
             {
@@ -224,17 +226,11 @@ namespace Shield_Shot.GameplayCore.Field
                     continue;
                 }
 
-                if (!hasBounds)
-                {
-                    bounds = targetCollider.bounds;
-                    hasBounds = true;
-                    continue;
-                }
-
-                bounds.Encapsulate(targetCollider.bounds);
+                union.Add(targetCollider.bounds);
             }
 
-            return hasBounds;
+            bounds = union.Value;
+            return union.HasValue;
         }
 
         private static int GetElementPriority(ElementType[] elementPriority, ElementType element)

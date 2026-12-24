@@ -17,6 +17,12 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         [Header("Round Flow")]
         [SerializeField] private float _roundEndDelaySeconds = 1.5f;
 
+        [Header("Augment Selection")]
+        [Tooltip("증강 선택 단계가 시작된 뒤 고를 수 있는 시간(초). 지나면 고르지 않은 쪽의 카드를 자동으로 고른다.")]
+        [SerializeField, Min(0f)] private float _augmentSelectionLimitSeconds = 15f;
+        [Tooltip("제한 시간이 지난 뒤 완료 신호를 더 기다리는 시간(초). 지나면 신호 없이 다음 라운드로 넘어간다.")]
+        [SerializeField, Min(0f)] private float _augmentSelectionGraceSeconds = 3f;
+
         [Header("Arena Seed")]
         [SerializeField] private int _defaultArenaSeed = 12345;
 
@@ -47,11 +53,12 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         [Networked]
         public NetworkBool ArenaSeedInitialized { get; private set; }
 
-        public int TargetScore => _targetScore;
+        // 증강 선택 단계에 있는 동안만 돈다. StartAugmentSelection이 켜고 SetState가 단계를 떠날 때 끈다.
+        [Networked]
+        private TickTimer AugmentLimitTimer { get; set; }
 
-        public bool IsFighting => CurrentState == PvpMatchState.Fighting;
-        public bool IsCountdown => CurrentState == PvpMatchState.Countdown;
-        public bool IsMatchEnded => CurrentState == PvpMatchState.MatchEnded;
+        /// <summary>목표 점수에 닿은 진영이며, 아직 승자가 없으면 없음이다.</summary>
+        public PlayerSide WinnerSide => PvpMatchScore.ResolveWinner(BottomScore, TopScore, _targetScore);
 
         public float CountdownRemaining
         {
@@ -66,6 +73,9 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             }
         }
 
+        /// <summary>증강 선택의 제한 시간이 지났는지 알려주며, 증강 선택 단계가 아니면 false다.</summary>
+        public bool IsAugmentLimitReached => HasAugmentLimitPassed(0f);
+
         /// <summary>권한 측에서 점수, 시드, 대기 상태를 초기화하고 증강 준비 표시를 내린다.</summary>
         public override void Spawned()
         {
@@ -73,11 +83,12 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             {
                 BottomScore = 0;
                 TopScore = 0;
+                BottomAugmentReady = false;
+                TopAugmentReady = false;
                 EnsureArenaSeedInitialized();
                 SetState(PvpMatchState.WaitingForPlayers);
             }
-            BottomAugmentReady = false;
-            TopAugmentReady = false;
+
             Debug.Log($"[PvpMatchStateController] Spawned. StateAuthority: {Object.HasStateAuthority}");
         }
 
@@ -96,7 +107,7 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             Debug.Log($"[PvpMatchStateController] Arena seed initialized: {ArenaSeed}");
         }
 
-        /// <summary>타이머가 끝나면 권한 측에서 전투나 증강 선택 단계로 넘긴다.</summary>
+        /// <summary>타이머가 끝나면 권한 측에서 전투나 증강 선택 단계로 넘기고, 증강 선택이 제한 시간과 여유를 넘기면 완료 신호 없이 다음 라운드로 넘긴다.</summary>
         public override void FixedUpdateNetwork()
         {
             if (!Object.HasStateAuthority)
@@ -115,6 +126,14 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 RoundEndTimer.Expired(Runner))
             {
                 StartAugmentSelection();
+                return;
+            }
+
+            if (CurrentState == PvpMatchState.AugmentSelection &&
+                HasAugmentLimitPassed(_augmentSelectionGraceSeconds))
+            {
+                Debug.LogWarning($"[PvpMatchStateController] Augment selection timed out. BottomReady: {BottomAugmentReady}, TopReady: {TopAugmentReady}");
+                PrepareNextRound();
             }
         }
 
@@ -174,12 +193,27 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             BottomAugmentReady = false;
             TopAugmentReady = false;
             RoundEndTimer = TickTimer.None;
+            AugmentLimitTimer = TickTimer.CreateFromSeconds(Runner, _augmentSelectionLimitSeconds);
             SetState(PvpMatchState.AugmentSelection);
 
-            Debug.Log("[PvpMatchStateController] Augment selection started.");
+            Debug.Log($"[PvpMatchStateController] Augment selection started: {_augmentSelectionLimitSeconds}s");
         }
 
-        /// <summary>권한 측에서만 매치 상태를 바꾸고 변경을 로그로 남긴다.</summary>
+        // 제한 시간이 끝난 뒤 graceSeconds만큼 더 지났는지 본다. 타이머가 꺼져 있으면 지나지 않은 것으로 본다.
+        private bool HasAugmentLimitPassed(float graceSeconds)
+        {
+            if (Runner == null)
+            {
+                return false;
+            }
+
+            int? limitTick = AugmentLimitTimer.TargetTick;
+
+            return limitTick.HasValue &&
+                   PvpAugmentSelectionLimit.HasPassed(Runner.Tick.Raw, limitTick.Value, Runner.DeltaTime, graceSeconds);
+        }
+
+        /// <summary>권한 측에서만 매치 상태를 바꾸고 변경을 로그로 남기며, 증강 선택 단계를 떠날 때 제한 시간을 끈다.</summary>
         public void SetState(PvpMatchState nextState)
         {
             if (!Object.HasStateAuthority)
@@ -195,10 +229,16 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             PvpMatchState previousState = CurrentState;
             CurrentState = nextState;
 
+            // 양쪽 완료, 시간 초과, 매치 종료 중 어느 경로로 떠나도 제한 시간이 남지 않게 상태가 바뀌는 한곳에서 끈다.
+            if (previousState == PvpMatchState.AugmentSelection)
+            {
+                AugmentLimitTimer = TickTimer.None;
+            }
+
             Debug.Log($"[PvpMatchStateController] State changed: {previousState} -> {CurrentState}");
         }
 
-        /// <summary>권한 측에서 점수를 올리고 목표 점수면 매치를, 아니면 라운드를 끝낸다.</summary>
+        /// <summary>권한 측에서 점수를 올리고 승자가 정해지면 매치를, 아니면 라운드를 끝내며, 진영이 없으면 점수 없이 경고만 남긴다.</summary>
         public void AddScore(PlayerSide scoringSide)
         {
             if (!Object.HasStateAuthority)
@@ -217,32 +257,24 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 BottomScore++;
                 Debug.Log($"[PvpMatchStateController] Bottom scored. Score: {BottomScore}/{_targetScore}");
             }
-            else
+            else if (scoringSide == PlayerSide.Top)
             {
                 TopScore++;
                 Debug.Log($"[PvpMatchStateController] Top scored. Score: {TopScore}/{_targetScore}");
             }
+            else
+            {
+                Debug.LogWarning($"[PvpMatchStateController] Score ignored. Unknown side: {scoringSide}");
+                return;
+            }
 
-            if (BottomScore >= _targetScore || TopScore >= _targetScore)
+            if (WinnerSide != PlayerSide.None)
             {
                 SetState(PvpMatchState.MatchEnded);
                 return;
             }
 
             StartRoundEndDelay();
-        }
-
-        /// <summary>권한 측에서 양쪽 점수를 0으로 돌린다.</summary>
-        public void ResetScores()
-        {
-            if (!Object.HasStateAuthority)
-            {
-                return;
-            }
-
-            BottomScore = 0;
-            TopScore = 0;
-            Debug.Log("[PvpMatchStateController] Scores reset.");
         }
 
         /// <summary>증강 선택 완료를 권한 측에 알리며, 양쪽이 끝나면 다음 라운드가 시작된다.</summary>
@@ -286,10 +318,15 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 BottomAugmentReady = true;
                 Debug.Log("[PvpMatchStateController] Bottom augment ready.");
             }
-            else
+            else if (playerSide == PlayerSide.Top)
             {
                 TopAugmentReady = true;
                 Debug.Log("[PvpMatchStateController] Top augment ready.");
+            }
+            else
+            {
+                Debug.LogWarning($"[PvpMatchStateController] Augment ready ignored. Unknown side: {playerSide}");
+                return;
             }
 
             if (BottomAugmentReady && TopAugmentReady)
@@ -305,32 +342,13 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
                 return;
             }
 
-            ResetAllWeaponHealth();
-
             BottomAugmentReady = false;
             TopAugmentReady = false;
 
+            // 체력은 각 캐릭터가 카운트다운 진입을 보고 스스로 되돌린다.
             StartCountdown();
 
             Debug.Log("[PvpMatchStateController] Next round prepared.");
-        }
-
-        private void ResetAllWeaponHealth()
-        {
-            PvpWeaponHealth[] healths = FindObjectsByType<PvpWeaponHealth>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None
-            );
-
-            for (int i = 0; i < healths.Length; i++)
-            {
-                if (healths[i] == null)
-                {
-                    continue;
-                }
-
-                healths[i].ResetHealth();
-            }
         }
     }
 }

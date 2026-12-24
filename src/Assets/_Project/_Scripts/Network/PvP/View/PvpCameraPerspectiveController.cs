@@ -11,10 +11,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
         [SerializeField] private CinemachineCamera _targetCinemachineCamera;
         [SerializeField] private Camera _targetCamera;
 
-        [Header("Rotation")]
-        [SerializeField] private Vector3 _bottomEulerAngles = Vector3.zero;
-        [SerializeField] private Vector3 _topEulerAngles = new Vector3(0f, 0f, 180f);
-
         private const float TopScreenRollDegrees = 180f;
 
         private PlayerSide _lastAppliedSide = PlayerSide.None;
@@ -57,12 +53,6 @@ namespace Shield_Shot.GameplayCore.Network.Pvp
             }
 
             _lastAppliedSide = localSide;
-
-            Debug.Log(
-                $"[PvpCameraPerspectiveController] Perspective side resolved: {localSide}, " +
-                $"Target: {cameraTransform.name}, Forward: {cameraTransform.forward}, " +
-                $"LegacyBottom: {_bottomEulerAngles}, LegacyTop: {_topEulerAngles}, " +
-                $"Rotation: {cameraTransform.rotation.eulerAngles}");
         }
 
         private Transform ResolveCameraTransform()

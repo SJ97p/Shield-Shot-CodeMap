@@ -16,8 +16,9 @@ namespace Shield_Shot.InputSystemV2.Integration
         [SerializeField]
         private WeaponManager weaponManager;
 
-        private bool hasActivePointer;
-        private PointerKey activePointer;
+        // 방어 영역을 먼저 잡은 포인터 하나만 방패를 돌린다.
+        private readonly PointerOwnership pointerOwner =
+            new PointerOwnership();
 
         private ShieldOrbitController activeOrbitController;
         private Vector2 currentDisplacement;
@@ -46,8 +47,7 @@ namespace Shield_Shot.InputSystemV2.Integration
         /// <summary>잡고 있던 포인터와 방패 회전 대상을 잊는다.</summary>
         public void ResetInput()
         {
-            hasActivePointer = false;
-            activePointer = default;
+            pointerOwner.Release();
             activeOrbitController = null;
             currentDisplacement = Vector2.zero;
         }
@@ -55,7 +55,7 @@ namespace Shield_Shot.InputSystemV2.Integration
         // 당긴 거리가 회전 속도이므로, 손가락이 멈춰 있어도 잡고 있는 동안 매 프레임 돌린다.
         private void Update()
         {
-            if (!hasActivePointer ||
+            if (!pointerOwner.HasOwner ||
                 activeOrbitController == null ||
                 AugmentPopupUI.IsOpen)
             {
@@ -74,7 +74,7 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void Begin(
             in DefenseInputSample sample)
         {
-            if (hasActivePointer ||
+            if (pointerOwner.HasOwner ||
                 weaponManager == null)
             {
                 return;
@@ -93,9 +93,8 @@ namespace Shield_Shot.InputSystemV2.Integration
                 return;
             }
 
-            activePointer = sample.Pointer;
+            pointerOwner.TryAcquire(sample.Pointer);
             activeOrbitController = orbitController;
-            hasActivePointer = true;
             currentDisplacement = sample.Displacement;
 
             activeOrbitController.ResetDragOrigin();
@@ -104,7 +103,7 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void ApplyDirection(
             in DefenseInputSample sample)
         {
-            if (!IsActivePointer(sample.Pointer))
+            if (!pointerOwner.IsOwner(sample.Pointer))
             {
                 return;
             }
@@ -115,20 +114,12 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void End(
             PointerKey pointer)
         {
-            if (!IsActivePointer(pointer))
+            if (!pointerOwner.IsOwner(pointer))
             {
                 return;
             }
 
             ResetInput();
-        }
-
-        private bool IsActivePointer(
-            PointerKey pointer)
-        {
-            return
-                hasActivePointer &&
-                activePointer == pointer;
         }
     }
 }

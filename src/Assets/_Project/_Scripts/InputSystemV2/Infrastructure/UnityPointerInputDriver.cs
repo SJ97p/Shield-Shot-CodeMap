@@ -14,7 +14,7 @@ namespace Shield_Shot.InputSystemV2.Infrastructure
         private IPointerFrameSink pipeline;
         private bool enhancedTouchRegistered;
 
-        public bool IsConfigured =>
+        private bool IsConfigured =>
             source != null &&
             pipeline != null;
 

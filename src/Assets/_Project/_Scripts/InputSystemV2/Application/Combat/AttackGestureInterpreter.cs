@@ -173,12 +173,6 @@ namespace Shield_Shot.InputSystemV2.Combat.Application
             Rect viewport =
                 viewportProvider.CurrentViewport;
 
-            if (viewport.width <= 0f ||
-                viewport.height <= 0f)
-            {
-                return;
-            }
-
             AttackChargeSettings settings =
                 settingsProvider.CurrentSettings;
 
@@ -291,6 +285,7 @@ namespace Shield_Shot.InputSystemV2.Combat.Application
                 gesture.Timestamp);
         }
 
+        // 계산한 충전 상태와 비율을 입력에 적어 넣고, 상태가 바뀌었으면 true를 준다.
         private static bool EvaluateCharge(
             ActiveAttack attack,
             double timestamp)
@@ -298,47 +293,14 @@ namespace Shield_Shot.InputSystemV2.Combat.Application
             AttackChargeState previousState =
                 attack.ChargeState;
 
-            if (!attack.IsAimEligible)
-            {
-                attack.ChargeState =
-                    AttackChargeState.Aiming;
-
-                attack.ChargeRatio = 0f;
-
-                return previousState !=
-                       attack.ChargeState;
-            }
-
-            double chargeStartTimestamp =
-                attack.AimEligibleTimestamp +
-                attack.Settings.ChargeStartDelay;
-
-            if (timestamp <
-                chargeStartTimestamp)
-            {
-                attack.ChargeState =
-                    AttackChargeState.Aiming;
-
-                attack.ChargeRatio = 0f;
-
-                return previousState !=
-                       attack.ChargeState;
-            }
-
-            double chargeElapsed =
-                timestamp -
-                chargeStartTimestamp;
-
-            attack.ChargeRatio =
-                Mathf.Clamp01(
-                    (float)(
-                        chargeElapsed /
-                        attack.Settings.FullChargeDuration));
-
             attack.ChargeState =
-                attack.ChargeRatio >= 1f
-                    ? AttackChargeState.FullyCharged
-                    : AttackChargeState.Charging;
+                AttackChargeCalculator.Evaluate(
+                    attack.IsAimEligible,
+                    attack.AimEligibleTimestamp,
+                    timestamp,
+                    attack.Settings.ChargeStartDelay,
+                    attack.Settings.FullChargeDuration,
+                    out attack.ChargeRatio);
 
             return previousState !=
                    attack.ChargeState;

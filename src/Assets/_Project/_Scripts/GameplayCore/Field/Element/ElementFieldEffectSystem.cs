@@ -8,18 +8,8 @@ namespace Shield_Shot.GameplayCore.Field
     /// <summary>등록된 대상이 밟은 칸을 확인해 속성에 맞는 상태 이상을 건다.</summary>
     public class ElementFieldEffectSystem : MonoBehaviour
     {
-        private const string BurnStatusID = "Burn";
-        private const string ShockStatusID = "Shock";
-        private const string SlowStatusID = "Slow";
-        private const string FrozenStatusID = "Frozen";
-        private const string ToxicSmokeStatusID = "ToxicSmoke";
-
         [Header("References")]
         [SerializeField] private ElementFieldGrid _fieldGrid;
-
-        [Header("Target Registration")]
-        [SerializeField] private bool _autoFindTargets;
-        [SerializeField, Min(0.05f)] private float _targetRefreshInterval = 1f;
 
         [Header("Target Sampling")]
         [SerializeField] private BoundsSampleMode _boundsSampleMode = BoundsSampleMode.Auto;
@@ -62,16 +52,9 @@ namespace Shield_Shot.GameplayCore.Field
         [SerializeField] private VFXType _tickVfxType = VFXType.Hit;
         [SerializeField] private float _vfxAutoReleaseTime = 1.5f;
 
-        [Header("Debug")]
-        [SerializeField] private int _debugTargetCount;
-
         private readonly List<StatusEffectController> _targets = new();
         private readonly Dictionary<int, float> _nextApplyTimeByTarget = new();
         private readonly ElementFieldTargetSampler _sampler = new();
-
-        private float _nextTargetRefreshTime;
-
-        public int TargetCount => _targets.Count;
 
         private void Reset()
         {
@@ -86,13 +69,6 @@ namespace Shield_Shot.GameplayCore.Field
             {
                 return;
             }
-
-            if (_autoFindTargets && Time.time >= _nextTargetRefreshTime)
-            {
-                RefreshTargetsFromScene();
-                _nextTargetRefreshTime = Time.time + _targetRefreshInterval;
-            }
-            _debugTargetCount = _targets.Count;
 
             ApplyFieldEffects(grid);
         }
@@ -112,7 +88,6 @@ namespace Shield_Shot.GameplayCore.Field
 
             _targets.Add(target);
             _sampler.CacheColliders(target);
-            _debugTargetCount = _targets.Count;
         }
 
         /// <summary>대상을 필드 효과 목록에서 빼고 관련 기록을 지운다.</summary>
@@ -127,31 +102,6 @@ namespace Shield_Shot.GameplayCore.Field
             int targetId = target.GetInstanceID();
             _nextApplyTimeByTarget.Remove(targetId);
             _sampler.Forget(targetId);
-            _debugTargetCount = _targets.Count;
-        }
-
-        /// <summary>목록을 비우고 씬의 활성 StatusEffectController를 모두 다시 등록한다.</summary>
-        [ContextMenu("Refresh Targets From Scene")]
-        public void RefreshTargetsFromScene()
-        {
-            _targets.Clear();
-            _nextApplyTimeByTarget.Clear();
-            _sampler.Clear();
-
-            StatusEffectController[] foundTargets =
-                FindObjectsByType<StatusEffectController>(FindObjectsSortMode.None);
-
-            for (int i = 0; i < foundTargets.Length; i++)
-            {
-                StatusEffectController target = foundTargets[i];
-
-                if (target != null && target.isActiveAndEnabled)
-                {
-                    RegisterTarget(target);
-                }
-            }
-
-            Debug.Log($"[ElementFieldEffectSystem] Refreshed targets. Count: {_targets.Count}");
         }
 
         private ElementFieldGrid ResolveFieldGrid()
@@ -168,6 +118,8 @@ namespace Shield_Shot.GameplayCore.Field
 
         private void ApplyFieldEffects(ElementFieldGrid grid)
         {
+            ElementFieldStatusSettings statusSettings = CreateStatusSettings();
+
             for (int i = _targets.Count - 1; i >= 0; i--)
             {
                 StatusEffectController target = _targets[i];
@@ -197,7 +149,12 @@ namespace Shield_Shot.GameplayCore.Field
                     continue;
                 }
 
-                if (!TryCreateStatusEffect(cellData, out StatusEffectData effect))
+                if (!ElementFieldStatusRule.TryCreate(
+                        cellData.CurrentElement,
+                        cellData.LastReactionType,
+                        statusSettings,
+                        this,
+                        out StatusEffectData effect))
                 {
                     continue;
                 }
@@ -219,83 +176,27 @@ namespace Shield_Shot.GameplayCore.Field
             }
 
             _targets.RemoveAt(index);
-            _debugTargetCount = _targets.Count;
         }
 
-        private bool TryCreateStatusEffect(ElementFieldCellData cellData, out StatusEffectData effect)
+        private ElementFieldStatusSettings CreateStatusSettings()
         {
-            switch (cellData.CurrentElement)
+            return new ElementFieldStatusSettings
             {
-                case ElementType.Fire:
-                    effect = new StatusEffectData(
-                        statusID: BurnStatusID,
-                        type: StatusEffectType.Burn,
-                        duration: _burnDuration,
-                        tickInterval: _burnTickInterval,
-                        damagePerTick: _burnDamagePerTick,
-                        source: this,
-                        showDamagePopup: true,
-                        tickVfxType: _tickVfxType,
-                        vfxAutoReleaseTime: _vfxAutoReleaseTime
-                    );
-                    return true;
-
-                case ElementType.Lightning:
-                    effect = new StatusEffectData(
-                        statusID: ShockStatusID,
-                        type: StatusEffectType.Shock,
-                        duration: _shockDuration,
-                        tickInterval: _shockTickInterval,
-                        damagePerTick: _shockDamagePerTick,
-                        source: this,
-                        showDamagePopup: true,
-                        tickVfxType: _tickVfxType,
-                        vfxAutoReleaseTime: _vfxAutoReleaseTime
-                    );
-                    return true;
-
-                case ElementType.Ice:
-                    if (cellData.LastReactionType == ElementReactionType.Freeze)
-                    {
-                        effect = new StatusEffectData(
-                            statusID: FrozenStatusID,
-                            type: StatusEffectType.Frozen,
-                            duration: _frozenDuration,
-                            source: this,
-                            showDamagePopup: false,
-                            tickVfxType: VFXType.None
-                        );
-                        return true;
-                    }
-
-                    effect = new StatusEffectData(
-                        statusID: SlowStatusID,
-                        type: StatusEffectType.Slow,
-                        duration: _slowDuration,
-                        slowMultiplier: _slowMultiplier,
-                        source: this,
-                        showDamagePopup: false,
-                        tickVfxType: VFXType.None
-                    );
-                    return true;
-
-                case ElementType.Poison:
-                    effect = new StatusEffectData(
-                        statusID: ToxicSmokeStatusID,
-                        type: StatusEffectType.Poison,
-                        duration: _toxicDuration,
-                        tickInterval: _toxicTickInterval,
-                        damagePerTick: _toxicDamagePerTick,
-                        source: this,
-                        showDamagePopup: true,
-                        tickVfxType: _tickVfxType,
-                        vfxAutoReleaseTime: _vfxAutoReleaseTime
-                    );
-                    return true;
-            }
-
-            effect = default;
-            return false;
+                BurnDuration = _burnDuration,
+                BurnTickInterval = _burnTickInterval,
+                BurnDamagePerTick = _burnDamagePerTick,
+                ShockDuration = _shockDuration,
+                ShockTickInterval = _shockTickInterval,
+                ShockDamagePerTick = _shockDamagePerTick,
+                SlowDuration = _slowDuration,
+                SlowMultiplier = _slowMultiplier,
+                FrozenDuration = _frozenDuration,
+                ToxicDuration = _toxicDuration,
+                ToxicTickInterval = _toxicTickInterval,
+                ToxicDamagePerTick = _toxicDamagePerTick,
+                TickVfxType = _tickVfxType,
+                VfxAutoReleaseTime = _vfxAutoReleaseTime
+            };
         }
     }
 }

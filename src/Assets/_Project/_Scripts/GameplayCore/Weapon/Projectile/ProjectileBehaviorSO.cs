@@ -1,3 +1,4 @@
+using Shield_Shot.InputSystem.Data;
 using UnityEngine;
 
 namespace Shield_Shot.GameplayCore.Weapon.Projectile
@@ -26,10 +27,16 @@ namespace Shield_Shot.GameplayCore.Weapon.Projectile
         public int MaxLevel => Mathf.Max(1, maxLevel);
 
 
-        /// <summary>투사체에 주입할 수 있는지 알려주며, 기본 조건은 투사체가 있는지다.</summary>
-        public virtual bool CanInject(ProjectileBase projectile)
+        /// <summary>그 종류의 무기로 쏠 때 효과가 있는지 알려주며, 기본은 모든 무기에 효과가 있다.</summary>
+        public virtual bool HasEffectWith(WeaponType weaponType)
         {
-            return projectile != null;
+            return true;
+        }
+
+        /// <summary>투사체가 있고 그 투사체를 쏜 무기에 효과가 있으면 주입할 수 있다고 알려준다.</summary>
+        public bool CanInject(ProjectileBase projectile)
+        {
+            return projectile != null && HasEffectWith(projectile.SourceWeaponType);
         }
 
         /// <summary>지정한 레벨에 맞는 특성을 투사체에 주입한다.</summary>

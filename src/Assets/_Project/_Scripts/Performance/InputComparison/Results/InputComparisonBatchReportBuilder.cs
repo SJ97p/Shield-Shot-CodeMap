@@ -79,8 +79,9 @@ namespace Shield_Shot.Performance.InputComparison
                 builder.AppendLine()
                     .Append("  - ")
                     .Append(metric.MarkerName)
-                    .Append(" | Calls: ")
-                    .Append(metric.TotalCallCount)
+                    .Append(" | Calls per Run: ")
+                    .Append(
+                        metric.AverageCallCountPerRun.ToString("F1"))
                     .Append(" | Run Total Avg: ")
                     .Append(
                         metric.AverageTotalMilliseconds.ToString("F4"))

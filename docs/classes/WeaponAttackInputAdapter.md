@@ -4,7 +4,7 @@
 
 ## 맡은 일
 
-`AttackInputSample`을 기존 `WeaponBase` 입력 API로 번역한다. 활성 포인터별로 입력 시작 당시 무기를 기억해 무기 교체 또는 입력 취소 상황을 안전하게 처리한다.
+`AttackInputSample`을 기존 `WeaponBase` 입력 API로 번역한다. 먼저 잡은 공격 포인터 하나만 `PointerOwnership`으로 기억하고, 입력 시작 당시 무기를 함께 기억해 무기 교체 또는 입력 취소 상황을 안전하게 처리한다. 증강 창이 열려 있거나 시간이 멈춘 동안에는 조준·충전 적용과 발사를 막는다.
 
 ## 설계 이유
 
@@ -13,3 +13,4 @@
 ## 소스
 
 - `src/Assets/_Project/_Scripts/InputSystemV2/Integration/WeaponAttackInputAdapter.cs`
+- `src/Assets/_Project/_Scripts/InputSystemV2/Domain/Pointer/PointerOwnership.cs`

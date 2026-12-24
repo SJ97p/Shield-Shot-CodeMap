@@ -17,8 +17,12 @@ namespace Shield_Shot.InputSystemV2.Integration
         private bool applyOnStart = true;
 
         private GameSettingsManager subscribedSettingsManager;
+        private bool hasStarted;
+
         private void Start()
         {
+            hasStarted = true;
+
             TrySubscribe();
 
             if (applyOnStart)
@@ -29,6 +33,16 @@ namespace Shield_Shot.InputSystemV2.Integration
         private void OnEnable()
         {
             TrySubscribe();
+
+            /*
+             * 꺼져 있던 동안 바뀐 설정은 이벤트로 받지 못했으므로
+             * 다시 켜질 때 현재 값을 적용한다. 첫 적용은 Start가 맡는다.
+             */
+            if (hasStarted &&
+                subscribedSettingsManager != null)
+            {
+                ApplyCurrentSettings();
+            }
         }
 
         private void OnDisable()
@@ -38,10 +52,8 @@ namespace Shield_Shot.InputSystemV2.Integration
 
         private void TrySubscribe()
         {
-            GameSettingsManager currentManager =
-                GameSettingsManager.Instance;
-
-            if (currentManager == null)
+            if (!GameSettingsManager.TryGetInstance(
+                    out GameSettingsManager currentManager))
             {
                 return;
             }
@@ -95,10 +107,8 @@ namespace Shield_Shot.InputSystemV2.Integration
                 return;
             }
 
-            GameSettingsManager settingsManager =
-                GameSettingsManager.Instance;
-
-            if (settingsManager == null)
+            if (!GameSettingsManager.TryGetInstance(
+                    out GameSettingsManager settingsManager))
             {
                 Debug.LogError(
                     "GameSettingsManager instance is not available.",
@@ -157,7 +167,7 @@ namespace Shield_Shot.InputSystemV2.Integration
                     settings.splitMode);
 
             float splitRatio =
-                SanitizeSplitRatio(
+                InputSettings.SanitizeSplitRatio(
                     settings.splitRatio);
 
             return new CombatInputLayout(
@@ -186,21 +196,6 @@ namespace Shield_Shot.InputSystemV2.Integration
                         splitMode,
                         "Unsupported input split mode.");
             }
-        }
-
-        private static float SanitizeSplitRatio(
-            float splitRatio)
-        {
-            if (float.IsNaN(splitRatio) ||
-                float.IsInfinity(splitRatio))
-            {
-                return 0.5f;
-            }
-
-            return Mathf.Clamp(
-                splitRatio,
-                0.01f,
-                0.99f);
         }
 
 #if UNITY_EDITOR

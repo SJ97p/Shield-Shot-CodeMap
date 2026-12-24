@@ -11,21 +11,34 @@ classDiagram
     class UnityPointerInputDriver {
         -ICancelablePointerSource source
         -IPointerFrameSink pipeline
-        +Update()
+        +SetPipeline(pointerPipeline)
+        -Update()
     }
-    class PointerMovementThresholdFilter {
+    class PointerStartBlockFilter {
         +Accept(sample)
-        +Reset(pointerId)
+        +Reset()
     }
     class PointerMoveCoalescingSink {
         +Receive(sample)
         +CompleteFrame()
+        +Reset()
+    }
+    class PointerMovementThresholdFilter {
+        +Accept(sample)
+        +Reset()
     }
     class CombatPointerRouter {
+        -ICombatInputChannelResolver channelResolver
         -IPointerSampleSink attackSink
         -IPointerSampleSink defenseSink
         +Receive(sample)
         +Reset()
+    }
+    class SplitCombatInputChannelResolver {
+        +Resolve(beganSample)
+    }
+    class CombatInputRegions {
+        +ZoneAt(screenRect, axis, splitRatio, isInverted, point)
     }
     class PointerGestureTracker {
         +Receive(sample)
@@ -33,31 +46,47 @@ classDiagram
     }
     class AttackGestureInterpreter {
         +Receive(gesture)
-        +Tick(deltaTime)
+        +Tick()
+        +Reset()
+    }
+    class AttackChargeCalculator {
+        +Evaluate(isAimEligible, aimEligibleTimestamp, timestamp, chargeStartDelay, fullChargeDuration, chargeRatio)
     }
     class DefenseGestureInterpreter {
         +Receive(gesture)
     }
     class WeaponAttackInputAdapter {
-        +Receive(state)
+        +Receive(sample)
         +ResetInput()
     }
     class ShieldDefenseInputAdapter {
-        +Receive(state)
+        +Receive(sample)
         +ResetInput()
     }
+    class PointerOwnership {
+        +bool HasOwner
+        +TryAcquire(pointer)
+        +IsOwner(pointer)
+        +Release()
+    }
 
-    UnityPointerInputDriver --> PointerMovementThresholdFilter
-    PointerMovementThresholdFilter --> PointerMoveCoalescingSink
-    PointerMoveCoalescingSink --> CombatPointerRouter
+    UnityPointerInputDriver --> PointerStartBlockFilter
+    PointerStartBlockFilter --> PointerMoveCoalescingSink
+    PointerMoveCoalescingSink --> PointerMovementThresholdFilter
+    PointerMovementThresholdFilter --> CombatPointerRouter
+    CombatPointerRouter --> SplitCombatInputChannelResolver
+    SplitCombatInputChannelResolver --> CombatInputRegions
     CombatPointerRouter --> PointerGestureTracker
     PointerGestureTracker --> AttackGestureInterpreter
     PointerGestureTracker --> DefenseGestureInterpreter
     AttackGestureInterpreter --> WeaponAttackInputAdapter
     DefenseGestureInterpreter --> ShieldDefenseInputAdapter
+    AttackGestureInterpreter --> AttackChargeCalculator
+    WeaponAttackInputAdapter --> PointerOwnership
+    ShieldDefenseInputAdapter --> PointerOwnership
 ```
 
-각 연결은 구체 MonoBehaviour를 직접 호출하는 대신 작은 입력/출력 계약을 통과합니다. 따라서 입력 소스, 필터, 영역 정책, 공격·방어 해석기, 기존 무기 연결부를 서로 독립적으로 교체하고 측정할 수 있습니다.
+각 연결은 구체 MonoBehaviour를 직접 호출하는 대신 작은 입력/출력 계약을 통과합니다. 따라서 입력 소스, 필터, 영역 정책, 공격·방어 해석기, 기존 무기 연결부를 서로 독립적으로 교체하고 측정할 수 있습니다. 영역 규칙(`CombatInputRegions`), 충전 계산(`AttackChargeCalculator`), 먼저 잡은 포인터 판정(`PointerOwnership`)은 Unity 컴포넌트를 모르는 작은 클래스입니다.
 
 ## 2·5 전장 — 칸 단위 속성 필드와 전장 생성
 
@@ -67,26 +96,53 @@ classDiagram
 classDiagram
     class ElementFieldGrid {
         +CellToWorld(coord)
-        +WorldToCell(position)
-        +Paint(position, context, duration)
-        +PaintCircle(position, context, duration, radius)
+        +WorldToCell(worldPosition)
+        +Paint(worldPosition, paintContext, duration)
+        +PaintCircle(worldPosition, paintContext, duration, radius)
         +SetTerrainCell(coord, terrain)
+    }
+
+    class CellGrid {
+        +PositionToCell(position)
+        +CellToPosition(cell)
+        +CellsInCircle(center, radius)
+    }
+
+    class ElementFieldReactionPainter {
+        +Paint(coord, paintContext, duration)
+        +TickHotWind(origin, data, refreshInterval, baseFireDuration)
+        +StopAllSpreads()
+        -FreezeConnectedWaterTerrain(origin, paintContext, duration, reaction)
     }
 
     class ElementFieldCellData {
         +Vector2Int Coord
         +ElementType CurrentElement
         +TerrainElementType TerrainElement
+        +int ElementLevel
+        +float RemainingTime
+        +ElementReactionType LastReactionType
     }
 
     class ElementReactionResolver {
-        +Resolve(current, terrain, incoming)
+        +Resolve(data, paintContext)
+        +ApplyPaint(data, resultElement, paintLevel, paintDuration, reaction)
+        +CanStartSpread(reaction, isSameSpreadRunning)
+        +CanSpreadTo(reactionType, targetTerrain, targetElement)
     }
 
     class ElementFieldEffectSystem {
         +RegisterTarget(target)
         +UnregisterTarget(target)
-        -BuildSamplePoints(grid, target)
+    }
+
+    class ElementFieldTargetSampler {
+        +TryFindCell(grid, target, settings, cellData)
+        -BuildSamplePoints(grid, target, settings)
+    }
+
+    class ElementFieldStatusRule {
+        +TryCreate(element, lastReactionType, settings, source, effect)
     }
 
     class ArenaTerrainPainter {
@@ -94,15 +150,29 @@ classDiagram
         +ResetArenaTerrain()
     }
 
+    class ArenaPondPlacer {
+        +PlaceRandomPonds(rule, random, reservedCells)
+    }
+
     class ArenaRandomReflectWallBuilder {
-        +Build(seed)
+        +BuildRandomWalls(seed)
+    }
+
+    class CellRectPlacer {
+        +Place(seed, requestedCount)
     }
 
     ElementFieldGrid --> ElementFieldCellData
-    ElementFieldGrid --> ElementReactionResolver
+    ElementFieldGrid --> CellGrid
+    ElementFieldGrid --> ElementFieldReactionPainter
+    ElementFieldReactionPainter --> ElementReactionResolver
     ElementFieldEffectSystem --> ElementFieldGrid
+    ElementFieldEffectSystem --> ElementFieldTargetSampler
+    ElementFieldEffectSystem --> ElementFieldStatusRule
     ArenaTerrainPainter --> ElementFieldGrid
+    ArenaTerrainPainter --> ArenaPondPlacer
     ArenaRandomReflectWallBuilder --> ElementFieldGrid
+    ArenaRandomReflectWallBuilder --> CellRectPlacer
 ```
 
 ## 8 1대1 결투 — 화살·증강 전송과 피격
@@ -113,10 +183,27 @@ classDiagram
 classDiagram
     class NetworkProjectileFireHandler {
         +Fire(firePoint, aimDirection, chargeRatio, isCritical)
-        -CreateAugmentPayload()
-        -SpawnProjectile(position, direction, chargeRatio, isCritical, payload)
-        +GetPredictedProjectileOrigin(position, direction)
+        -SpawnProjectile(position, worldDirection, chargeRatio, isCritical, payload)
+        +GetPredictedProjectileOrigin(firePointPosition, worldDirection)
         +TryGetProjectileCollisionRadius(weaponType, radius)
+    }
+
+    class PvpProjectileAugmentSnapshotProvider {
+        +CreatePayloadFrom(playerStatus)
+    }
+
+    class NetworkProjectileAugmentApplier {
+        +Apply(projectile, payload)
+    }
+
+    class BowFullChargePierce {
+        +GetBonus(weaponType, chargeRatio, threshold, bonus)
+    }
+
+    class ProjectileBase {
+        +LoadShot(shooter, worldDirection, chargeRatio, isCritical)
+        +Simulate(deltaTime)
+        +ExecuteHit(targetInfo)
     }
 
     class PvpProjectileAugmentPayload {
@@ -125,7 +212,7 @@ classDiagram
     }
 
     class ProjectileBehaviorRegistry {
-        +TryGet(behaviorCode)
+        +TryGet(behaviorCode, behaviorSO)
     }
 
     class NetworkProjectileActor {
@@ -133,6 +220,10 @@ classDiagram
         +SetElementVisual(element)
         -RPC_PlayHitVfx()
         -RPC_PlayCollisionVfx()
+    }
+
+    class SplitChildInheritance {
+        +Apply(parent, child, childDirection)
     }
 
     class PvpWeaponHitTarget {
@@ -145,10 +236,15 @@ classDiagram
         -RPC_ShowDamagePopup()
     }
 
-    NetworkProjectileFireHandler --> PvpProjectileAugmentPayload
+    NetworkProjectileFireHandler --> PvpProjectileAugmentSnapshotProvider
+    PvpProjectileAugmentSnapshotProvider --> PvpProjectileAugmentPayload
     NetworkProjectileFireHandler --> NetworkProjectileAugmentApplier
     NetworkProjectileAugmentApplier --> ProjectileBehaviorRegistry
+    NetworkProjectileFireHandler --> BowFullChargePierce
+    NetworkProjectileFireHandler --> ProjectileBase
     NetworkProjectileFireHandler --> NetworkProjectileActor
-    NetworkProjectileActor --> PvpWeaponHitTarget
+    NetworkProjectileActor --> ProjectileBase
+    NetworkProjectileActor --> SplitChildInheritance
+    ProjectileBase --> PvpWeaponHitTarget
     PvpWeaponHitTarget --> PvpWeaponHealth
 ```
